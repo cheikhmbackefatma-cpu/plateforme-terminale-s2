@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/evaluation_repository.dart';
+import '../../../domain/exam_guard.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 
 /// Copies reçues pour une évaluation (la grille de suivi complète vient à l'étape 6).
@@ -61,9 +62,11 @@ class AttemptsPage extends StatelessWidget {
                       if (r.submitReason == 'incident') 'rendue après incident',
                       if (r.late) 'commencée après la fermeture',
                       if (r.incidents.isNotEmpty)
-                        '${r.incidents.length} incident(s)',
+                        '${r.incidents.length} incident(s) : '
+                            '${r.incidents.map(incidentLabel).join(' ; ')}',
                     ].join(' · '),
                   ),
+                  isThreeLine: r.incidents.isNotEmpty,
                   trailing: Text('${r.note20?.toStringAsFixed(2) ?? '—'} / 20'),
                   onTap: () => context.push('/prof/copie/${r.id}'),
                 ),

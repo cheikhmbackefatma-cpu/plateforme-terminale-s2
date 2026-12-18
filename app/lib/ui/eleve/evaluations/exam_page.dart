@@ -1,28 +1,40 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/evaluation_repository.dart';
 import '../../../domain/attempt.dart';
 import '../../../domain/evaluation_package.dart';
+import '../../../domain/exam_guard.dart';
 import '../../../domain/exercise.dart';
+import '../../../platform/lockdown.dart';
 import '../../widgets/math_text.dart';
 import '../../widgets/question_input.dart';
 
 /// Passage d'une évaluation, entièrement hors ligne.
-/// Chaque réponse est enregistrée aussitôt sur l'appareil.
+/// Chaque réponse est enregistrée aussitôt sur l'appareil. L'écran est verrouillé
+/// (épinglage, Accès guidé ou plein écran) et le réseau surveillé : chaque
+/// incident est enregistré dans la copie.
 class ExamPage extends StatefulWidget {
   const ExamPage({
     super.key,
     required this.repo,
     required this.package,
     required this.attempt,
+    this.lockdown = const Lockdown(),
+    this.offlineChanges,
   });
 
   final EvaluationRepository repo;
   final EvaluationPackage package;
   final LocalAttempt attempt;
+  final Lockdown lockdown;
+
+  /// Pour les tests : flux « hors ligne ? » (par défaut, celui du système).
+  final Stream<bool>? offlineChanges;
 
   @override
   State<ExamPage> createState() => _ExamPageState();
@@ -43,11 +55,88 @@ class _ExamPageState extends State<ExamPage> {
   int _remaining = 0;
   bool _submitting = false;
 
+  late final ExamGuard _guard = ExamGuard(
+    rule: widget.package.networkRule,
+    attempt: a,
+  );
+  StreamSubscription<bool>? _network;
+  AppLifecycleListener? _lifecycle;
+  bool _locked = true;
+
+  bool get _desktop =>
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.linux;
+
   @override
   void initState() {
     super.initState();
     _tick();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _lock();
+    _network = (widget.offlineChanges ?? widget.lockdown.offlineChanges())
+        .listen(
+          (offline) => _handle(
+            _guard.networkChanged(online: !offline, now: DateTime.now()),
+            'Internet a été réactivé : incident enregistré. Coupez-le.',
+          ),
+        );
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        final now = DateTime.now();
+        if (state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused ||
+            (_desktop && state == AppLifecycleState.inactive)) {
+          _guard.left(now);
+        } else if (state == AppLifecycleState.resumed) {
+          _handle(
+            _guard.returned(now),
+            'Sortie de l\'application enregistrée et signalée au professeur.',
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _lock() async {
+    final ok = await widget.lockdown.enter();
+    if (mounted) setState(() => _locked = ok);
+  }
+
+  /// Vérifie toutes les 3 secondes que l'écran est toujours verrouillé.
+  Future<void> _checkLock() async {
+    if (!widget.lockdown.lockRequired || _submitting) return;
+    final locked = await widget.lockdown.isLocked();
+    if (!mounted) return;
+    if (!locked && _locked) {
+      _handle(
+        _guard.lockLost(DateTime.now()),
+        'Verrouillage de l\'écran désactivé : incident enregistré.',
+      );
+    } else if (locked && !_locked) {
+      _guard.lockRestored();
+    }
+    setState(() => _locked = locked);
+  }
+
+  void _handle(GuardAction action, String message) {
+    if (action == GuardAction.none || _submitting) return;
+    widget.repo.saveLocal(a);
+    switch (action) {
+      case GuardAction.submit:
+        _submit(reason: 'incident');
+      case GuardAction.warn:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      case GuardAction.suspend:
+      case GuardAction.resume:
+      case GuardAction.none:
+        setState(() {});
+    }
   }
 
   void _tick() {
@@ -58,6 +147,7 @@ class _ExamPageState extends State<ExamPage> {
       return;
     }
     if (_stopwatch.elapsed.inSeconds % 15 == 0) widget.repo.saveLocal(a);
+    if (_stopwatch.elapsed.inSeconds % 3 == 0) _checkLock();
     setState(() => _remaining = r);
   }
 
@@ -70,18 +160,26 @@ class _ExamPageState extends State<ExamPage> {
     if (_submitting) return;
     _submitting = true;
     _ticker?.cancel();
+    _guard.close(DateTime.now());
     a
       ..submittedAt = DateTime.now()
       ..submitReason = reason
       ..status = AttemptStatus.aEnvoyer;
     await widget.repo.saveLocal(a);
+    await widget.lockdown.exit();
     if (!mounted) return;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text(reason == 'temps' ? 'Temps écoulé' : 'Copie rendue'),
-        content: const Text(
+        title: Text(switch (reason) {
+          'temps' => 'Temps écoulé',
+          'incident' => 'Copie rendue automatiquement',
+          _ => 'Copie rendue',
+        }),
+        content: Text(
+          '${reason == 'incident' ? 'Un incident a eu lieu (internet réactivé '
+                    'ou sortie de l\'application) : il est signalé au professeur.\n\n' : ''}'
           'Votre copie est enregistrée sur le téléphone. Elle sera envoyée '
           'automatiquement dès que vous aurez de nouveau internet.',
         ),
@@ -128,9 +226,34 @@ class _ExamPageState extends State<ExamPage> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _network?.cancel();
+    _lifecycle?.dispose();
+    widget.lockdown.exit();
     widget.repo.saveLocal(a);
     super.dispose();
   }
+
+  Widget _blocker(IconData icon, String title, String text, {Widget? action}) =>
+      Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 64, color: Theme.of(context).colorScheme.error),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(text, textAlign: TextAlign.center),
+              if (action != null) ...[const SizedBox(height: 16), action],
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -181,24 +304,41 @@ class _ExamPageState extends State<ExamPage> {
             ),
           ],
         ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                ...children,
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  icon: const Icon(Icons.send),
-                  label: const Text('Rendre ma copie'),
-                  onPressed: _confirmSubmit,
+        body: _guard.suspended
+            ? _blocker(
+                Icons.wifi_off,
+                'Épreuve suspendue',
+                'Internet est activé. Remettez le mode avion pour reprendre. '
+                    'Le chrono continue.',
+              )
+            : !_locked && widget.lockdown.lockRequired
+            ? _blocker(
+                Icons.lock_open,
+                'Verrouillez l\'écran pour continuer',
+                widget.lockdown.lockInstructions,
+                action: FilledButton(
+                  onPressed: _lock,
+                  child: const Text('Verrouiller'),
                 ),
-                const SizedBox(height: 32),
-              ],
-            ),
-          ),
-        ),
+              )
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      ...children,
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        icon: const Icon(Icons.send),
+                        label: const Text('Rendre ma copie'),
+                        onPressed: _confirmSubmit,
+                      ),
+                      const SizedBox(height: 32),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:plateforme_s2/data/sync_service.dart';
 import 'package:plateforme_s2/domain/attempt.dart';
 import 'package:plateforme_s2/domain/evaluation_package.dart';
 import 'package:plateforme_s2/domain/exercise.dart';
+import 'package:plateforme_s2/platform/lockdown.dart';
 import 'package:plateforme_s2/ui/eleve/evaluations/exam_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -33,13 +35,36 @@ class FakeEvalRepo extends EvaluationRepository {
   }
 }
 
-EvaluationPackage pkg() => EvaluationPackage(
+/// Verrouillage simulé (pas de canal natif dans les tests).
+class FakeLockdown extends Lockdown {
+  FakeLockdown({this.locked = true});
+
+  bool locked;
+  int enters = 0, exits = 0;
+
+  @override
+  bool get supported => true;
+  @override
+  bool get lockRequired => true;
+  @override
+  Future<bool> enter() async {
+    enters++;
+    return locked;
+  }
+
+  @override
+  Future<void> exit() async => exits++;
+  @override
+  Future<bool> isLocked() async => locked;
+}
+
+EvaluationPackage pkg({String rule = 'soumettre'}) => EvaluationPackage(
   evaluationId: 'ev1',
   title: 'Devoir 1',
   durationMinutes: 30,
   closesAt: DateTime.now().add(const Duration(days: 1)),
   shuffle: false,
-  networkRule: 'soumettre',
+  networkRule: rule,
   exercises: [
     Exercise(
       id: 'e1',
@@ -71,7 +96,13 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: ExamPage(repo: repo, package: pkg(), attempt: attempt),
+        home: ExamPage(
+          repo: repo,
+          package: pkg(),
+          attempt: attempt,
+          lockdown: FakeLockdown(),
+          offlineChanges: Stream.value(true),
+        ),
       ),
     );
     expect(find.text('Logarithme'), findsOneWidget);
@@ -109,7 +140,13 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: ExamPage(repo: repo, package: pkg(), attempt: attempt),
+        home: ExamPage(
+          repo: repo,
+          package: pkg(),
+          attempt: attempt,
+          lockdown: FakeLockdown(),
+          offlineChanges: Stream.value(true),
+        ),
       ),
     );
     await tester.tap(find.text('Faux'));
@@ -126,6 +163,107 @@ void main() {
     expect(local.submitReason, 'eleve');
     await tester.tap(find.text('Compris'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'internet réactivé (règle « rendre ») : copie rendue, incident noté',
+    (tester) async {
+      final repo = FakeEvalRepo(client, MemoryStore());
+      final lock = FakeLockdown();
+      final network = StreamController<bool>();
+      final attempt = LocalAttempt(
+        id: 'a4',
+        evaluationId: 'ev1',
+        startedAt: DateTime.now(),
+        durationMinutes: 30,
+        questionOrder: const ['q1'],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ExamPage(
+            repo: repo,
+            package: pkg(),
+            attempt: attempt,
+            lockdown: lock,
+            offlineChanges: network.stream,
+          ),
+        ),
+      );
+      network.add(true);
+      await tester.pump();
+      expect(lock.enters, 1);
+      network.add(false); // l'élève réactive le Wi-Fi
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Copie rendue automatiquement'), findsOneWidget);
+      final local = (await repo.localAttempts()).single;
+      expect(local.submitReason, 'incident');
+      expect(local.incidents.single.type, 'reseau');
+      expect(lock.exits, greaterThanOrEqualTo(1));
+      await tester.tap(find.text('Compris'));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'règle « suspendre » : sujet masqué tant qu\'internet est actif',
+    (tester) async {
+      final repo = FakeEvalRepo(client, MemoryStore());
+      final network = StreamController<bool>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ExamPage(
+            repo: repo,
+            package: pkg(rule: 'suspendre'),
+            attempt: LocalAttempt(
+              id: 'a5',
+              evaluationId: 'ev1',
+              startedAt: DateTime.now(),
+              durationMinutes: 30,
+              questionOrder: const ['q1'],
+            ),
+            lockdown: FakeLockdown(),
+            offlineChanges: network.stream,
+          ),
+        ),
+      );
+      network.add(false);
+      await tester.pump();
+      expect(find.text('Épreuve suspendue'), findsOneWidget);
+      expect(find.text('Logarithme'), findsNothing);
+      network.add(true);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Logarithme'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('écran non verrouillé : sujet caché', (tester) async {
+    final repo = FakeEvalRepo(client, MemoryStore());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ExamPage(
+          repo: repo,
+          package: pkg(),
+          attempt: LocalAttempt(
+            id: 'a6',
+            evaluationId: 'ev1',
+            startedAt: DateTime.now(),
+            durationMinutes: 30,
+            questionOrder: const ['q1'],
+          ),
+          lockdown: FakeLockdown(locked: false),
+          offlineChanges: Stream.value(true),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Verrouillez l\'écran pour continuer'), findsOneWidget);
+    expect(find.text('Logarithme'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   test('synchronisation : rien de perdu hors ligne, pas de doublon', () async {

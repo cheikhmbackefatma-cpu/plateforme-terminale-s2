@@ -296,7 +296,9 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Si l\'élève réactive internet'),
+                      title: const Text(
+                        'Si l\'élève réactive internet ou quitte l\'app',
+                      ),
                       trailing: DropdownButton<String>(
                         value: _rule,
                         items: const [

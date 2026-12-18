@@ -16,7 +16,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 | 1 | Socle : connexion (e-mail ou téléphone), rôles, classes, comptes élèves créés par le prof | ✅ fait |
 | 2 | Banque d'exercices, LaTeX, figures, QCM générés par IA avec relecture, entraînement libre | ✅ fait |
 | 3 | Évaluations hors ligne : clé d'accès, paquet chiffré, chrono, synchronisation, notation serveur | ✅ fait |
-| 4 | Protections : mode avion, verrouillage d'écran, incidents | à venir |
+| 4 | Protections : mode avion, verrouillage d'écran, incidents | ✅ fait (à essayer sur de vrais appareils) |
 | 5 | Études de fonction : photos de copie vers PDF, correction par grille | à venir |
 | 6 | Grille de suivi, courbe de l'élève, tableau de bord | à venir |
 
@@ -97,6 +97,24 @@ Sinon il est réservé aux évaluations notées et ses corrigés restent sur le 
 
 Stockage sur l'appareil : un fichier JSON par paquet et par copie, écrit de façon
 atomique (plus simple que SQLite pour ce volume, et aussi sûr contre les coupures).
+
+## Protections pendant une évaluation notée
+| | Android | iPhone | Windows |
+|---|---|---|---|
+| Démarrage seulement sans internet | ✅ | ✅ | ✅ |
+| Écran verrouillé | Épinglage d'écran (l'élève accepte) | Accès guidé (triple clic), ou automatique avec le mode évaluation d'Apple | Plein écran au premier plan, fermeture bloquée |
+| Captures d'écran du sujet | Bloquées | — | — |
+| Internet réactivé | Détecté | Détecté | Détecté |
+| Sortie de l'application | Détectée | Détectée | Détectée (perte du focus) |
+
+Règle choisie par le prof pour chaque évaluation : **rendre la copie**, **suspendre**
+l'épreuve tant qu'internet est actif, ou **signaler** seulement. Chaque incident (type,
+heure, durée) est enregistré dans la copie et affiché au prof dans la liste des copies.
+Le sujet reste masqué tant que l'écran n'est pas verrouillé (Android, iPhone).
+
+Aucune application ne peut couper elle-même le réseau : l'app vérifie et signale.
+Le code natif (`android/.../MainActivity.kt`, `ios/Runner/AppDelegate.swift`) doit être
+essayé sur de vrais téléphones avant le pilote.
 
 ## Tests
 ```bash

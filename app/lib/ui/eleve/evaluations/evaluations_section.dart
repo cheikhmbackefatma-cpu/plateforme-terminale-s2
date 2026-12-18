@@ -141,6 +141,8 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
   }
 
   Future<void> _start(EvaluationInfo e, LocalAttempt? existing) async {
+    final ready = await context.push<bool>('/eleve/preparation', extra: e);
+    if (ready != true || !mounted) return;
     final code = await _askCode(e);
     if (code == null || !mounted) return;
     setState(() => _busy.add(e.id));

@@ -11,7 +11,9 @@ import 'ui/auth/password_pages.dart';
 import 'ui/eleve/eleve_home_page.dart';
 import 'ui/eleve/entrainement/practice_pages.dart';
 import 'ui/eleve/evaluations/correction_page.dart';
+import 'data/evaluation_repository.dart';
 import 'ui/eleve/evaluations/exam_page.dart';
+import 'ui/eleve/evaluations/pre_exam_page.dart';
 import 'ui/prof/class_detail_page.dart';
 import 'ui/prof/evaluations/attempts_page.dart';
 import 'ui/prof/evaluations/evaluation_editor_page.dart';
@@ -92,6 +94,11 @@ GoRouter buildRouter(AppServices s) {
               repo: s.exercises,
               exerciseId: state.pathParameters['id']!,
             ),
+          ),
+          GoRoute(
+            path: 'preparation',
+            builder: (_, state) =>
+                PreExamPage(evaluation: state.extra as EvaluationInfo),
           ),
           GoRoute(
             path: 'epreuve',
