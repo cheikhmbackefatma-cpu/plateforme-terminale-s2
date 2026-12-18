@@ -1,0 +1,73 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/erreurs.dart';
+
+/// Centre un formulaire et limite sa largeur (web et Windows).
+class NarrowPage extends StatelessWidget {
+  const NarrowPage({super.key, required this.child, this.maxWidth = 440});
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void showError(BuildContext context, Object error) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(messageErreur(error)),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ),
+    );
+}
+
+void showInfo(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Bouton qui affiche un indicateur pendant une action asynchrone.
+class BusyButton extends StatelessWidget {
+  const BusyButton({
+    super.key,
+    required this.busy,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final bool busy;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: busy ? null : onPressed,
+      child: busy
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(label),
+    );
+  }
+}
+
+String? validatePassword(String? v) =>
+    (v == null || v.length < 8) ? 'Au moins 8 caractères' : null;

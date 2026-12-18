@@ -1,0 +1,5 @@
+{
+  "SUPABASE_URL": "https://VOTRE-PROJET.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_...",
+  "PHONE_EMAIL_DOMAIN": "tel.plateforme-s2.invalid"
+}
