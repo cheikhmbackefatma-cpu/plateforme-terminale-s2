@@ -11,6 +11,7 @@ import 'data/exercise_repository.dart';
 import 'data/local/local_store.dart';
 import 'data/session.dart';
 import 'data/sync_service.dart';
+import 'data/tracking_repository.dart';
 import 'router.dart';
 import 'services.dart';
 import 'ui/theme.dart';
@@ -34,16 +35,18 @@ Future<void> main() async {
   final evaluations = EvaluationRepository(client, store, exercises);
   final session = AppSession(AuthRepository(client));
   final sync = SyncService(evaluations);
+  final classes = ClassRepository(client);
   await session.refresh();
   sync.start();
   runApp(
     PlateformeApp(
       services: AppServices(
         session: session,
-        classes: ClassRepository(client),
+        classes: classes,
         exercises: exercises,
         evaluations: evaluations,
         sync: sync,
+        tracking: TrackingRepository(client, evaluations, classes, exercises),
       ),
     ),
   );

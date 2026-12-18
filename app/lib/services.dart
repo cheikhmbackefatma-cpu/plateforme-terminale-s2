@@ -3,6 +3,7 @@ import 'data/evaluation_repository.dart';
 import 'data/exercise_repository.dart';
 import 'data/session.dart';
 import 'data/sync_service.dart';
+import 'data/tracking_repository.dart';
 
 /// Services partagés par les écrans.
 class AppServices {
@@ -12,6 +13,7 @@ class AppServices {
     required this.exercises,
     required this.evaluations,
     required this.sync,
+    required this.tracking,
   });
 
   final AppSession session;
@@ -19,4 +21,5 @@ class AppServices {
   final ExerciseRepository exercises;
   final EvaluationRepository evaluations;
   final SyncService sync;
+  final TrackingRepository tracking;
 }

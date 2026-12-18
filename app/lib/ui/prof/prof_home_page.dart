@@ -66,6 +66,11 @@ class _ProfHomePageState extends State<ProfHomePage> {
         title: const Text('Espace prof'),
         actions: [
           TextButton.icon(
+            onPressed: () => context.push('/prof/suivi'),
+            icon: const Icon(Icons.insights),
+            label: const Text('Suivi'),
+          ),
+          TextButton.icon(
             onPressed: () => context.push('/prof/evaluations'),
             icon: const Icon(Icons.assignment),
             label: const Text('Évaluations'),

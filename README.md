@@ -18,7 +18,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 | 3 | Évaluations hors ligne : clé d'accès, paquet chiffré, chrono, synchronisation, notation serveur | ✅ fait |
 | 4 | Protections : mode avion, verrouillage d'écran, incidents | ✅ fait (à essayer sur de vrais appareils) |
 | 5 | Études de fonction : photos de copie vers PDF, correction par grille | ✅ |
-| 6 | Grille de suivi, courbe de l'élève, tableau de bord | à venir |
+| 6 | Grille de suivi, courbe de l'élève, tableau de bord | ✅ |
 
 ## Mise en route (une seule fois)
 
@@ -136,6 +136,22 @@ essayé sur de vrais téléphones avant le pilote.
 Les copies sont dans le stockage `copies`, chaque élève ne peut déposer que dans son
 propre dossier, et seul le prof peut les lire toutes. pdf.js (lecture des PDF sur le web)
 est livré avec l'app dans `app/web/pdfjs/` (licence Apache 2.0), sans CDN.
+
+## Suivi des élèves
+- **Prof → Suivi → Grille de suivi** : une ligne par élève, une colonne par évaluation
+  (ordre chronologique), case rouge sous 10, orange de 10 à 14, verte au-dessus, vide si
+  l'élève n'a pas composé, « à corriger » si la copie papier attend la correction.
+  Moyenne de chaque élève à droite, moyenne de la classe en bas. Filtres par chapitre et
+  par période. **Copier pour un tableur** : la grille se colle dans Excel, LibreOffice ou
+  Google Sheets.
+- Clic sur un élève : sa courbe (avec la moyenne de la classe en pointillés) et le détail
+  de chaque évaluation.
+- **Tableau de bord** : moyenne de la classe, élèves sous 10, évolution de la moyenne,
+  et taux de réussite de chaque question d'une évaluation (pour savoir quoi reprendre
+  en classe).
+- **Élève → Mon suivi** : ses notes et sa courbe ; la moyenne de la classe n'apparaît
+  qu'après la fermeture de l'évaluation.
+- Si un élève a plusieurs copies pour une évaluation, la dernière rendue compte.
 
 ## Tests
 ```bash

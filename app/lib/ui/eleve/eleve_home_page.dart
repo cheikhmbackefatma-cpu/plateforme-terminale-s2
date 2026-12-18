@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models.dart';
@@ -89,6 +90,15 @@ class _EleveHomePageState extends State<EleveHomePage> {
                   ),
                 const SizedBox(height: 24),
                 const PracticeShortcut(),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.insights),
+                    title: const Text('Mon suivi'),
+                    subtitle: const Text('Mes notes et mon évolution'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/eleve/suivi'),
+                  ),
+                ),
                 const SizedBox(height: 24),
                 Text(
                   'Mes évaluations',

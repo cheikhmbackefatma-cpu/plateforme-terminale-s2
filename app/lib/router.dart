@@ -19,6 +19,8 @@ import 'ui/prof/evaluations/attempts_page.dart';
 import 'ui/prof/evaluations/evaluation_editor_page.dart';
 import 'ui/prof/evaluations/evaluations_page.dart';
 import 'ui/prof/evaluations/paper_grading_page.dart';
+import 'ui/prof/suivi/tracking_page.dart';
+import 'ui/eleve/suivi_page.dart';
 import 'ui/prof/exercices/ai_import_page.dart';
 import 'ui/prof/exercices/exercise_bank_page.dart';
 import 'ui/prof/exercices/exercise_editor_page.dart';
@@ -88,6 +90,14 @@ GoRouter buildRouter(AppServices s) {
           GoRoute(
             path: 'entrainement',
             builder: (_, _) => PracticeHomePage(repo: s.exercises),
+          ),
+          GoRoute(
+            path: 'suivi',
+            builder: (_, _) => MyProgressPage(
+              repo: s.tracking,
+              studentId: session.profile!.id,
+              studentName: session.profile!.fullName,
+            ),
           ),
           GoRoute(
             path: 'exercice/:id',
@@ -196,6 +206,10 @@ GoRouter buildRouter(AppServices s) {
           GoRoute(
             path: 'eleves',
             builder: (_, _) => StudentsPage(classes: s.classes),
+          ),
+          GoRoute(
+            path: 'suivi',
+            builder: (_, _) => TrackingPage(repo: s.tracking),
           ),
           GoRoute(
             path: 'classe/:id',
