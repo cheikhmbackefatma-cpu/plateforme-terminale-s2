@@ -13,7 +13,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 
 | Étape | Contenu | État |
 |---|---|---|
-| 1 | Socle : connexion (e-mail ou téléphone), rôles, classes, codes d'invitation | ✅ fait |
+| 1 | Socle : connexion (e-mail ou téléphone), rôles, classes, comptes élèves créés par le prof | ✅ fait |
 | 2 | Banque d'exercices, LaTeX, import des QCM générés par IA, relecture | à venir |
 | 3 | Évaluations hors ligne : clé d'accès, paquet chiffré, chrono, synchronisation, notation serveur | à venir |
 | 4 | Protections : mode avion, verrouillage d'écran, incidents | à venir |
@@ -24,13 +24,14 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 
 ### 1. Créer le projet Supabase (gratuit)
 1. Créer un compte sur https://supabase.com puis un projet (région la plus proche : Europe).
-2. **Authentication → Sign In / Providers → Email** : désactiver *Confirm email*.
-   C'est nécessaire pour les comptes créés avec un numéro de téléphone (pas de SMS, car payant).
+2. **Authentication → Sign In / Providers** : désactiver *Allow new users to sign up*
+   (seul le prof crée les comptes) et, dans *Email*, désactiver *Confirm email*.
 3. **SQL Editor** : coller et exécuter `supabase/migrations/20261218000001_socle.sql`.
 4. **Project Settings → API Keys** : noter l'URL du projet et la clé *publishable*.
 
 ### 2. Devenir prof-administrateur
-Créer son compte dans l'app (ou dans *Authentication → Users*), puis dans le SQL Editor :
+Créer son compte dans *Authentication → Users → Add user* (e-mail + mot de passe,
+cocher *Auto Confirm User*), puis dans le SQL Editor :
 ```sql
 update public.profiles set role = 'prof'
 where id = (select id from auth.users where email = 'votre-email@exemple.com');
@@ -38,7 +39,8 @@ where id = (select id from auth.users where email = 'votre-email@exemple.com');
 Le rôle prof ne peut être donné que par SQL : un élève ne peut pas se l'attribuer.
 
 ### 3. Déployer la fonction serveur du prof
-Elle sert à créer des comptes élèves et à changer un mot de passe oublié.
+Elle sert à créer les comptes élèves (un par un ou en liste) et à donner un nouveau
+mot de passe provisoire.
 ```bash
 npx supabase login
 npx supabase link --project-ref VOTRE-REF
@@ -58,12 +60,17 @@ flutter build web --no-web-resources-cdn --dart-define-from-file=config.json
 ```
 La clé *publishable* est publique par conception : la sécurité repose sur les règles RLS.
 
-## Connexion par téléphone
-Supabase identifie les comptes par e-mail. Un numéro (77 123 45 67, +221…) est converti en
-adresse technique `221771234567@tel.plateforme-s2.invalid` : aucun SMS n'est envoyé.
-Un élève inscrit par téléphone qui oublie son mot de passe demande au prof, qui lui en donne
-un nouveau depuis la page de la classe. Les comptes par e-mail reçoivent un lien de
-réinitialisation.
+## Comptes élèves
+- **L'élève ne crée pas son compte : le prof l'ajoute** dans la page de sa classe, un par
+  un ou en collant une liste (`Nom ; numéro ou Gmail`, une ligne par élève).
+- L'app génère un **mot de passe provisoire** et propose de l'envoyer à l'élève par
+  **WhatsApp**, **SMS** ou **e-mail (Gmail)**, depuis le téléphone ou la messagerie du prof.
+  C'est gratuit pour la plateforme (aucun service SMS ou e-mail payant).
+- À sa première connexion, l'élève doit choisir son propre mot de passe.
+- Mot de passe oublié : le prof donne un nouveau mot de passe provisoire (même envoi).
+  Les comptes par e-mail peuvent aussi recevoir un lien de réinitialisation.
+- Un numéro (77 123 45 67, +221…) est converti en adresse technique
+  `221771234567@tel.plateforme-s2.invalid` : Supabase n'envoie aucun SMS.
 
 ## Tests
 ```bash

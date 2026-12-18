@@ -7,6 +7,7 @@ class Profile {
     required this.fullName,
     this.phone,
     this.email,
+    this.mustChangePassword = false,
   });
 
   final String id;
@@ -14,6 +15,9 @@ class Profile {
   final String fullName;
   final String? phone;
   final String? email;
+
+  /// Vrai tant que l'élève garde le mot de passe provisoire donné par le prof.
+  final bool mustChangePassword;
 
   bool get isProf => role == Role.prof;
 
@@ -23,6 +27,7 @@ class Profile {
     fullName: json['full_name'] as String,
     phone: json['phone'] as String?,
     email: json['email'] as String?,
+    mustChangePassword: json['must_change_password'] as bool? ?? false,
   );
 }
 
@@ -31,18 +36,12 @@ class SchoolClass {
     required this.id,
     required this.name,
     required this.schoolYear,
-    this.inviteCode,
-    this.inviteOpen = true,
     this.studentCount,
   });
 
   final String id;
   final String name;
   final String schoolYear;
-
-  /// Visible seulement par le prof.
-  final String? inviteCode;
-  final bool inviteOpen;
   final int? studentCount;
 
   factory SchoolClass.fromJson(Map<String, dynamic> json) {
@@ -51,8 +50,6 @@ class SchoolClass {
       id: json['id'] as String,
       name: json['name'] as String,
       schoolYear: json['school_year'] as String,
-      inviteCode: json['invite_code'] as String?,
-      inviteOpen: json['invite_open'] as bool? ?? true,
       studentCount: members is List && members.isNotEmpty
           ? (members.first as Map)['count'] as int?
           : null,
@@ -76,6 +73,9 @@ class StudentRow {
   final String? email;
   final String? classId;
   final String? className;
+
+  /// Identifiant de connexion tel que l'élève le tape.
+  String get loginLabel => phone ?? email ?? '';
 
   factory StudentRow.fromJson(Map<String, dynamic> json) => StudentRow(
     id: json['id'] as String,

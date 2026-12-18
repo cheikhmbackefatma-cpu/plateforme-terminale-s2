@@ -94,11 +94,13 @@ class NewPasswordPage extends StatefulWidget {
 class _NewPasswordPageState extends State<NewPasswordPage> {
   final _form = GlobalKey<FormState>();
   final _password = TextEditingController();
+  final _confirm = TextEditingController();
   bool _busy = false;
 
   @override
   void dispose() {
     _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
@@ -107,7 +109,7 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
     setState(() => _busy = true);
     try {
       await widget.session.auth.updatePassword(_password.text);
-      widget.session.passwordRecovered();
+      await widget.session.passwordRecovered();
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -118,13 +120,28 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nouveau mot de passe')),
+      appBar: AppBar(
+        title: const Text('Choisir mon mot de passe'),
+        actions: [
+          TextButton(
+            onPressed: widget.session.auth.signOut,
+            child: const Text('Se déconnecter'),
+          ),
+        ],
+      ),
       body: NarrowPage(
         child: Form(
           key: _form,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.session.profile?.mustChangePassword ?? false) ...[
+                const Text(
+                  'Bienvenue ! Votre professeur vous a donné un mot de passe '
+                  'provisoire. Choisissez maintenant votre propre mot de passe.',
+                ),
+                const SizedBox(height: 16),
+              ],
               TextFormField(
                 controller: _password,
                 obscureText: true,
@@ -132,6 +149,17 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
                   labelText: 'Nouveau mot de passe',
                 ),
                 validator: validatePassword,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _confirm,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Confirmer le mot de passe',
+                ),
+                validator: (v) => v != _password.text
+                    ? 'Les mots de passe ne correspondent pas'
+                    : null,
               ),
               const SizedBox(height: 16),
               BusyButton(busy: _busy, label: 'Enregistrer', onPressed: _submit),

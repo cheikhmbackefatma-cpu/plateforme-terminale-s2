@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP 1
--- Comptes : un prof, deux élèves (dont un inscrit par téléphone)
+-- Comptes : un prof, deux élèves (dont un créé avec un numéro de téléphone)
 insert into auth.users (id, email, raw_user_meta_data) values
  ('00000000-0000-0000-0000-00000000000a', 'prof@ecole.sn', '{"full_name":"M. Diop"}'),
  ('00000000-0000-0000-0000-00000000000b', 'awa@ecole.sn', '{"full_name":"Awa Ndiaye","role":"prof"}'),
@@ -11,55 +11,44 @@ do $$ begin
   assert (select email from public.profiles where id='00000000-0000-0000-0000-00000000000c') is null, 'pas d''e-mail factice';
 end $$;
 
--- Le prof crée une classe
+-- Le prof crée une classe et y ajoute Awa
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 insert into public.classes (name) values ('TS2 A');
-select name, school_year, length(invite_code) as len from public.classes;
+insert into public.class_members (class_id, student_id)
+  select id, '00000000-0000-0000-0000-00000000000b' from public.classes;
+select full_name, class_name from public.students_overview order by full_name;
 
--- Un élève ne peut pas créer de classe
+-- Un élève ne peut ni créer de classe ni s'ajouter à une classe
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+do $$ begin
+  begin insert into public.classes (name) values ('pirate'); raise exception 'ECHEC classe';
+  exception when insufficient_privilege then null; end;
+  assert (select count(*) from public.classes) = 0, 'Moussa voit une classe qui n''est pas la sienne';
+end $$;
+
+-- Awa voit sa classe, son profil seulement
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$ begin
-  begin
-    insert into public.classes (name) values ('pirate');
-    raise exception 'ECHEC: élève a créé une classe';
-  exception when insufficient_privilege then null; end;
-end $$;
--- Il ne voit aucune classe avant de rejoindre
-do $$ begin assert (select count(*) from public.classes) = 0, 'élève voit une classe'; end $$;
-
--- Code faux puis bon code
-reset role;
-select invite_code as code from public.classes \gset
-set role authenticated;
-do $$ begin
-  begin perform public.join_class('ZZZZZZ'); raise exception 'ECHEC code faux accepté';
-  exception when no_data_found then null; end;
-end $$;
-select * from public.join_class(lower(:'code'));
-select * from public.join_class(:'code');  -- deuxième fois : pas de doublon
-do $$ begin
-  assert (select count(*) from public.classes) = 1, 'élève ne voit pas sa classe';
-  assert (select count(*) from public.class_members) = 1, 'doublon ou invisibilité';
-  assert (select count(*) from public.profiles) = 1, 'élève voit d''autres profils';
-end $$;
-
--- L'élève ne peut pas se promouvoir prof
-do $$ begin
+  assert (select count(*) from public.classes) = 1, 'Awa ne voit pas sa classe';
+  assert (select count(*) from public.profiles) = 1, 'Awa voit d''autres profils';
   begin update public.profiles set role='prof' where id = auth.uid(); raise exception 'ECHEC promotion';
   exception when insufficient_privilege then null; end;
 end $$;
 update public.profiles set full_name = 'Awa N.' where id = auth.uid();
 
--- Anonyme : vérifie le code, ne lit rien d'autre
+-- Anonyme : ne lit rien
 set role anon;
 reset request.jwt.claim.sub;
-select * from public.check_invite_code(:'code');
 do $$ begin assert (select count(*) from public.profiles) = 0, 'anon lit des profils'; end $$;
-
--- Le prof voit tout
-set role authenticated;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
-select full_name, class_name from public.students_overview order by full_name;
-select length(public.regenerate_invite_code((select id from public.classes limit 1))) as nouveau_code;
 \echo 'TOUS LES TESTS DU SOCLE PASSENT'
+-- Mot de passe provisoire : drapeau levé par l'élève lui-même
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-00000000000d', 'fatou@ecole.sn', '{"full_name":"Fatou","must_change_password":true}');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+do $$ begin assert (select must_change_password from profiles where id = auth.uid()), 'drapeau absent'; end $$;
+select public.password_changed();
+do $$ begin assert not (select must_change_password from profiles where id = auth.uid()), 'drapeau non levé'; end $$;
+\echo 'MOT DE PASSE PROVISOIRE OK'

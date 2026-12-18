@@ -112,9 +112,11 @@ class _LoginPageState extends State<LoginPage> {
                 child: const Text('Mot de passe oublié ?'),
               ),
               const Divider(height: 32),
-              OutlinedButton(
-                onPressed: () => context.push('/inscription'),
-                child: const Text('Je suis élève : créer mon compte'),
+              Text(
+                'Votre compte est créé par votre professeur. Il vous envoie '
+                'votre identifiant et un mot de passe provisoire.',
+                textAlign: TextAlign.center,
+                style: text.bodySmall,
               ),
             ],
           ),

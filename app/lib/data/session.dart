@@ -27,6 +27,10 @@ class AppSession extends ChangeNotifier {
 
   bool get signedIn => auth.session != null;
 
+  /// Lien de réinitialisation reçu par e-mail, ou mot de passe provisoire à remplacer.
+  bool get mustChoosePassword =>
+      recoveringPassword || (profile?.mustChangePassword ?? false);
+
   Future<void> refresh() async {
     loading = true;
     notifyListeners();
@@ -41,9 +45,9 @@ class AppSession extends ChangeNotifier {
     }
   }
 
-  void passwordRecovered() {
+  Future<void> passwordRecovered() async {
     recoveringPassword = false;
-    notifyListeners();
+    await refresh();
   }
 
   @override

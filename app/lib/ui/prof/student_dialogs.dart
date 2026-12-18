@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/identifiant.dart';
+import '../../core/import_eleves.dart';
+import '../../data/class_repository.dart';
 import '../widgets/common.dart';
 
 /// Mot de passe provisoire facile à dicter (sans caractères ambigus).
@@ -25,7 +27,7 @@ Future<String?> askNewPassword(BuildContext context, String studentName) {
           controller: ctrl,
           decoration: const InputDecoration(
             labelText: 'Mot de passe provisoire',
-            helperText: 'Communiquez-le à l\'élève.',
+            helperText: 'L\'élève le changera à sa prochaine connexion.',
           ),
           validator: validatePassword,
         ),
@@ -48,14 +50,12 @@ Future<String?> askNewPassword(BuildContext context, String studentName) {
   );
 }
 
-typedef NewStudent = ({String fullName, String identifier, String password});
-
-Future<NewStudent?> askNewStudent(BuildContext context) {
+Future<NewStudentData?> askNewStudent(BuildContext context) {
   final name = TextEditingController();
   final id = TextEditingController();
   final pwd = TextEditingController(text: generateTemporaryPassword());
   final form = GlobalKey<FormState>();
-  return showDialog<NewStudent>(
+  return showDialog<NewStudentData>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Ajouter un élève'),
@@ -66,6 +66,7 @@ Future<NewStudent?> askNewStudent(BuildContext context) {
           children: [
             TextFormField(
               controller: name,
+              textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Prénom et nom'),
               validator: (v) =>
                   (v ?? '').trim().length < 2 ? 'Nom requis' : null,
@@ -73,8 +74,10 @@ Future<NewStudent?> askNewStudent(BuildContext context) {
             const SizedBox(height: 12),
             TextFormField(
               controller: id,
+              keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(
-                labelText: 'E-mail ou numéro de téléphone',
+                labelText: 'Gmail ou numéro de portable',
+                helperText: 'Les identifiants lui seront envoyés ici.',
               ),
               validator: (v) => Identifiant.parse(v ?? '') == null
                   ? 'E-mail ou numéro invalide'
@@ -109,6 +112,76 @@ Future<NewStudent?> askNewStudent(BuildContext context) {
           child: const Text('Créer le compte'),
         ),
       ],
+    ),
+  );
+}
+
+/// Ajout de plusieurs élèves en collant une liste (une ligne par élève).
+Future<List<NewStudentData>?> askStudentList(BuildContext context) {
+  final ctrl = TextEditingController();
+  return showDialog<List<NewStudentData>>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        final lines = parseStudentLines(ctrl.text);
+        final bad = lines.where((l) => !l.ok).toList();
+        final good = lines.where((l) => l.ok).toList();
+        return AlertDialog(
+          title: const Text('Ajouter une liste d\'élèves'),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Une ligne par élève : nom, puis numéro ou Gmail, séparés '
+                  'par un point-virgule. Vous pouvez aussi coller deux '
+                  'colonnes copiées depuis un tableur.',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ctrl,
+                  minLines: 6,
+                  maxLines: 12,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: 'Awa Ndiaye ; 77 123 45 67\nMoussa Fall ; moussa.fall@gmail.com',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text('${good.length} élève(s) prêt(s)'),
+                for (final l in bad.take(5))
+                  Text(
+                    'Ligne ${l.lineNumber} : ${l.error}',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: good.isEmpty || bad.isNotEmpty
+                  ? null
+                  : () => Navigator.pop(context, [
+                      for (final l in good)
+                        (
+                          fullName: l.fullName,
+                          identifier: l.identifier,
+                          password: generateTemporaryPassword(),
+                        ),
+                    ]),
+              child: Text('Créer ${good.length} compte(s)'),
+            ),
+          ],
+        );
+      },
     ),
   );
 }

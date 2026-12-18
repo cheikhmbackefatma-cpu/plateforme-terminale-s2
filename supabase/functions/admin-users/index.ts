@@ -1,7 +1,10 @@
 // Fonction serveur réservée au prof-administrateur.
-//   - create_student : crée un compte élève (e-mail ou téléphone) et le rattache à une classe
-//   - reset_password : donne un nouveau mot de passe à un élève (utile pour les comptes
-//     par téléphone, car l'envoi de SMS est payant)
+//   - create_student  : crée un compte élève (e-mail ou téléphone) et le rattache à une classe
+//   - create_students : idem pour une liste d'élèves (ajout en masse)
+//   - reset_password  : donne un nouveau mot de passe provisoire à un élève
+// Les élèves ne créent pas leur compte eux-mêmes. Le mot de passe donné par le prof est
+// provisoire : l'app oblige l'élève à le changer à sa première connexion. Le prof envoie
+// les identifiants à l'élève depuis l'app, par WhatsApp, SMS ou e-mail (gratuit).
 //
 // Déploiement : supabase functions deploy admin-users
 // La clé service_role reste côté serveur (variable SUPABASE_SERVICE_ROLE_KEY fournie par Supabase).
@@ -62,38 +65,72 @@ Deno.serve(async (req) => {
     return json({ error: "Requête invalide" }, 400);
   }
 
-  const password = String(body.password ?? "");
-  if (password.length < 8) {
-    return json({ error: "Le mot de passe doit contenir au moins 8 caractères" }, 400);
+  async function createStudent(
+    fullNameRaw: unknown,
+    identifierRaw: unknown,
+    passwordRaw: unknown,
+    classId: string | null,
+  ): Promise<{ user_id: string } | { error: string }> {
+    const fullName = String(fullNameRaw ?? "").trim();
+    const password = String(passwordRaw ?? "");
+    const id = normalizeIdentifier(String(identifierRaw ?? ""));
+    if (fullName.length < 2) return { error: "Nom trop court" };
+    if (!id) return { error: "E-mail ou numéro de téléphone invalide" };
+    if (password.length < 8) return { error: "Mot de passe trop court (8 caractères minimum)" };
+
+    const { data, error } = await admin.auth.admin.createUser({
+      email: id.email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: fullName, phone: id.phone, must_change_password: true },
+    });
+    if (error) {
+      return {
+        error: error.message.includes("already")
+          ? "Un compte existe déjà avec cet identifiant"
+          : error.message,
+      };
+    }
+    if (classId) {
+      const { error: joinError } = await admin
+        .from("class_members")
+        .insert({ class_id: classId, student_id: data.user.id });
+      if (joinError) return { error: joinError.message };
+    }
+    return { user_id: data.user.id };
   }
 
   switch (body.action) {
     case "create_student": {
-      const fullName = String(body.full_name ?? "").trim();
-      const id = normalizeIdentifier(String(body.identifier ?? ""));
-      if (fullName.length < 2) return json({ error: "Nom trop court" }, 400);
-      if (!id) return json({ error: "E-mail ou numéro de téléphone invalide" }, 400);
+      const result = await createStudent(
+        body.full_name, body.identifier, body.password,
+        body.class_id ? String(body.class_id) : null,
+      );
+      return "error" in result ? json(result, 400) : json(result);
+    }
 
-      const { data, error } = await admin.auth.admin.createUser({
-        email: id.email,
-        password,
-        email_confirm: true,
-        user_metadata: { full_name: fullName, phone: id.phone },
-      });
-      if (error) return json({ error: error.message }, 400);
-
-      const classId = body.class_id ? String(body.class_id) : null;
-      if (classId) {
-        const { error: joinError } = await admin
-          .from("class_members")
-          .insert({ class_id: classId, student_id: data.user.id });
-        if (joinError) return json({ error: joinError.message }, 400);
+    case "create_students": {
+      const students = Array.isArray(body.students) ? body.students : [];
+      if (students.length === 0 || students.length > 200) {
+        return json({ error: "Liste vide ou trop longue (200 élèves maximum)" }, 400);
       }
-      return json({ user_id: data.user.id });
+      const classId = body.class_id ? String(body.class_id) : null;
+      const results = [];
+      for (const s of students as Record<string, unknown>[]) {
+        results.push({
+          identifier: s.identifier,
+          ...(await createStudent(s.full_name, s.identifier, s.password, classId)),
+        });
+      }
+      return json({ results });
     }
 
     case "reset_password": {
       const userId = String(body.user_id ?? "");
+      const password = String(body.password ?? "");
+      if (password.length < 8) {
+        return json({ error: "Mot de passe trop court (8 caractères minimum)" }, 400);
+      }
       const { data: profile } = await admin
         .from("profiles")
         .select("role")
@@ -104,6 +141,7 @@ Deno.serve(async (req) => {
 
       const { error } = await admin.auth.admin.updateUserById(userId, { password });
       if (error) return json({ error: error.message }, 400);
+      await admin.from("profiles").update({ must_change_password: true }).eq("id", userId);
       return json({ ok: true });
     }
 

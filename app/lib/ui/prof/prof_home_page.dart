@@ -51,7 +51,7 @@ class _ProfHomePageState extends State<ProfHomePage> {
     try {
       final c = await widget.classes.create(name);
       if (mounted) {
-        showInfo(context, 'Classe créée. Code d\'invitation : ${c.inviteCode}');
+        showInfo(context, 'Classe « ${c.name} » créée.');
       }
       _reload();
     } catch (e) {
@@ -90,7 +90,7 @@ class _ProfHomePageState extends State<ProfHomePage> {
           if (list.isEmpty) {
             return const Center(
               child: Text(
-                'Créez votre première classe pour inviter les élèves.',
+                'Créez votre première classe, puis ajoutez-y vos élèves.',
               ),
             );
           }
@@ -103,8 +103,7 @@ class _ProfHomePageState extends State<ProfHomePage> {
                     leading: const Icon(Icons.groups),
                     title: Text(c.name),
                     subtitle: Text(
-                      '${c.studentCount ?? 0} élève(s) · ${c.schoolYear} · '
-                      'code ${c.inviteCode}${c.inviteOpen ? '' : ' (fermé)'}',
+                      '${c.studentCount ?? 0} élève(s) · ${c.schoolYear}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () async {

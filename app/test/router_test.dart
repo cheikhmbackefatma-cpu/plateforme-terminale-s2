@@ -18,7 +18,8 @@ String? r(
 void main() {
   test('non connecté : vers la connexion, pages publiques autorisées', () {
     expect(r('/prof', signedIn: false), '/connexion');
-    expect(r('/inscription', signedIn: false), isNull);
+    expect(r('/mot-de-passe-oublie', signedIn: false), isNull);
+    expect(r('/inscription', signedIn: false), '/connexion');
   });
 
   test('un élève ne peut pas ouvrir l\'espace prof', () {

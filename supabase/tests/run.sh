@@ -11,4 +11,7 @@ trap '"$PGBIN/pg_ctl" -D "$TMP/data" stop -m immediate >/dev/null; rm -rf "$TMP"
 PSQL=(psql -h "$TMP" -U postgres -d postgres -v ON_ERROR_STOP=1 -q)
 "${PSQL[@]}" -f "$DIR/tests/stub_supabase.sql"
 for f in "$DIR"/migrations/*.sql; do "${PSQL[@]}" -f "$f"; done
-for f in "$DIR"/tests/test_*.sql; do echo "== $(basename "$f")"; "${PSQL[@]}" -f "$f"; done
+for f in "$DIR"/tests/test_*.sql; do
+  echo "== $(basename "$f")"
+  "${PSQL[@]}" -c "begin" -f "$f" -c "rollback" || exit 1
+done

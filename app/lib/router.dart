@@ -5,13 +5,12 @@ import 'data/class_repository.dart';
 import 'data/session.dart';
 import 'ui/auth/login_page.dart';
 import 'ui/auth/password_pages.dart';
-import 'ui/auth/register_page.dart';
 import 'ui/eleve/eleve_home_page.dart';
 import 'ui/prof/class_detail_page.dart';
 import 'ui/prof/prof_home_page.dart';
 import 'ui/prof/students_page.dart';
 
-const _publicRoutes = {'/connexion', '/inscription', '/mot-de-passe-oublie'};
+const _publicRoutes = {'/connexion', '/mot-de-passe-oublie'};
 
 /// Calcule la redirection selon la connexion et le rôle (testé à part).
 String? redirectFor({
@@ -22,11 +21,11 @@ String? redirectFor({
   required bool? isProf,
 }) {
   if (!signedIn) return _publicRoutes.contains(location) ? null : '/connexion';
-  if (recovering) {
-    return location == '/nouveau-mot-de-passe' ? null : '/nouveau-mot-de-passe';
-  }
   if (loading || isProf == null) {
     return location == '/chargement' ? null : '/chargement';
+  }
+  if (recovering) {
+    return location == '/nouveau-mot-de-passe' ? null : '/nouveau-mot-de-passe';
   }
   final home = isProf ? '/prof' : '/eleve';
   final allowed = isProf
@@ -43,7 +42,7 @@ GoRouter buildRouter(AppSession session, ClassRepository classes) {
       location: state.matchedLocation,
       signedIn: session.signedIn,
       loading: session.loading,
-      recovering: session.recoveringPassword,
+      recovering: session.mustChoosePassword,
       isProf: session.profile?.isProf,
     ),
     routes: [
@@ -54,10 +53,6 @@ GoRouter buildRouter(AppSession session, ClassRepository classes) {
       GoRoute(
         path: '/connexion',
         builder: (_, _) => LoginPage(auth: session.auth),
-      ),
-      GoRoute(
-        path: '/inscription',
-        builder: (_, _) => RegisterPage(auth: session.auth),
       ),
       GoRoute(
         path: '/mot-de-passe-oublie',

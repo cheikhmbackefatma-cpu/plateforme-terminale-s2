@@ -1,4 +1,6 @@
--- Étape 1 : socle (profils, rôles, classes, codes d'invitation)
+-- Étape 1 : socle (profils, rôles, classes)
+-- Les élèves ne créent pas leur compte : le prof les ajoute (fonction admin-users).
+-- Dans Supabase, désactiver « Allow new users to sign up ».
 -- À exécuter dans Supabase (SQL Editor) ou avec `supabase db push`.
 
 create extension if not exists pgcrypto;
@@ -14,6 +16,7 @@ create table public.profiles (
   full_name   text not null check (char_length(full_name) between 2 and 120),
   phone       text unique,          -- format 221XXXXXXXXX, null si inscription par e-mail
   email       text,                 -- e-mail réel, null si inscription par téléphone
+  must_change_password boolean not null default false,  -- mot de passe provisoire donné par le prof
   created_at  timestamptz not null default now()
 );
 
@@ -44,13 +47,14 @@ as $$
 declare
   v_phone text := nullif(new.raw_user_meta_data ->> 'phone', '');
 begin
-  insert into public.profiles (id, role, full_name, phone, email)
+  insert into public.profiles (id, role, full_name, phone, email, must_change_password)
   values (
     new.id,
     'eleve',
     coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), 'Élève'),
     v_phone,
-    case when v_phone is null then new.email else null end
+    case when v_phone is null then new.email else null end,
+    coalesce((new.raw_user_meta_data ->> 'must_change_password')::boolean, false)
   );
   return new;
 end;
@@ -60,31 +64,22 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- ---------------------------------------------------------------------------
--- Classes et rattachement par code d'invitation
--- ---------------------------------------------------------------------------
-
--- Code de 6 caractères sans caractères ambigus (pas de 0/O, 1/I/L).
-create or replace function public.generate_invite_code()
-returns text
-language plpgsql
-volatile
+-- Appelée par l'app quand l'élève a remplacé son mot de passe provisoire.
+create or replace function public.password_changed()
+returns void
+language sql
+security definer
+set search_path = public
 as $$
-declare
-  alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  code text;
-  i int;
-begin
-  loop
-    code := '';
-    for i in 1..6 loop
-      code := code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
-    end loop;
-    exit when not exists (select 1 from public.classes where invite_code = code);
-  end loop;
-  return code;
-end;
+  update public.profiles set must_change_password = false where id = auth.uid();
 $$;
+
+revoke execute on function public.password_changed() from public;
+grant execute on function public.password_changed() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Classes et rattachement des élèves
+-- ---------------------------------------------------------------------------
 
 create table public.classes (
   id           uuid primary key default gen_random_uuid(),
@@ -95,13 +90,8 @@ create table public.classes (
       else (extract(year from now())::int - 1) || '-' || extract(year from now())::int
     end
   ),
-  invite_code  text not null unique,
-  invite_open  boolean not null default true,
   created_at   timestamptz not null default now()
 );
-
-alter table public.classes
-  alter column invite_code set default public.generate_invite_code();
 
 create table public.class_members (
   class_id    uuid not null references public.classes (id) on delete cascade,
@@ -111,68 +101,6 @@ create table public.class_members (
 );
 
 create index class_members_student_idx on public.class_members (student_id);
-
--- Vérifie un code avant l'inscription (appelable sans être connecté).
-create or replace function public.check_invite_code(p_code text)
-returns table (class_id uuid, class_name text)
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select id, name
-  from public.classes
-  where invite_code = upper(trim(p_code)) and invite_open;
-$$;
-
--- Rattache l'élève connecté à la classe du code.
-create or replace function public.join_class(p_code text)
-returns table (class_id uuid, class_name text)
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_class public.classes;
-begin
-  if auth.uid() is null then
-    raise exception 'Connexion requise' using errcode = '28000';
-  end if;
-
-  select * into v_class
-  from public.classes
-  where invite_code = upper(trim(p_code)) and invite_open;
-
-  if not found then
-    raise exception 'Code d''invitation invalide ou fermé' using errcode = 'P0002';
-  end if;
-
-  insert into public.class_members (class_id, student_id)
-  values (v_class.id, auth.uid())
-  on conflict do nothing;
-
-  return query select v_class.id, v_class.name;
-end;
-$$;
-
--- Change le code d'invitation d'une classe (prof seulement).
-create or replace function public.regenerate_invite_code(p_class_id uuid)
-returns text
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_code text;
-begin
-  if not public.is_prof() then
-    raise exception 'Réservé au prof' using errcode = '42501';
-  end if;
-  v_code := public.generate_invite_code();
-  update public.classes set invite_code = v_code where id = p_class_id;
-  return v_code;
-end;
-$$;
 
 -- ---------------------------------------------------------------------------
 -- Sécurité : règles d'accès par ligne (RLS)
@@ -214,14 +142,6 @@ create policy members_select on public.class_members
 
 create policy members_write_prof on public.class_members
   for all using (public.is_prof()) with check (public.is_prof());
-
--- Droits d'exécution des fonctions
-revoke execute on function public.check_invite_code(text) from public;
-revoke execute on function public.join_class(text) from public;
-revoke execute on function public.regenerate_invite_code(uuid) from public;
-grant execute on function public.check_invite_code(text) to anon, authenticated;
-grant execute on function public.join_class(text) to authenticated;
-grant execute on function public.regenerate_invite_code(uuid) to authenticated;
 
 -- Vue pratique pour le prof : élèves avec leurs classes.
 create or replace view public.students_overview

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/identifiant.dart';
 import 'models.dart';
 
+/// Connexion. Les comptes élèves sont créés par le prof (pas d'inscription libre).
 class AuthRepository {
   AuthRepository(this._client);
 
@@ -15,50 +16,16 @@ class AuthRepository {
     await _client.auth.signInWithPassword(email: id.email, password: password);
   }
 
-  /// Vérifie le code d'invitation avant de créer le compte.
-  /// Retourne le nom de la classe, ou null si le code est invalide.
-  Future<String?> checkInviteCode(String code) async {
-    final rows = await _client.rpc(
-      'check_invite_code',
-      params: {'p_code': code},
-    ) as List<dynamic>;
-    if (rows.isEmpty) return null;
-    return (rows.first as Map<String, dynamic>)['class_name'] as String;
-  }
-
-  /// Inscription d'un élève puis rattachement à sa classe.
-  Future<void> signUpStudent({
-    required String fullName,
-    required Identifiant id,
-    required String password,
-    required String inviteCode,
-  }) async {
-    final res = await _client.auth.signUp(
-      email: id.email,
-      password: password,
-      data: {'full_name': fullName.trim(), 'phone': id.phone},
-    );
-    if (res.session == null) {
-      throw const AuthException(
-        'Compte créé : confirmez votre e-mail puis connectez-vous.',
-      );
-    }
-    await joinClass(inviteCode);
-  }
-
-  Future<String> joinClass(String code) async {
-    final rows =
-        await _client.rpc('join_class', params: {'p_code': code}) as List;
-    return (rows.first as Map<String, dynamic>)['class_name'] as String;
-  }
-
   /// Réinitialisation par e-mail. Pour un compte par téléphone,
-  /// c'est le prof qui donne un nouveau mot de passe.
+  /// c'est le prof qui donne un nouveau mot de passe provisoire.
   Future<void> sendPasswordReset(String email) =>
       _client.auth.resetPasswordForEmail(email);
 
-  Future<void> updatePassword(String password) =>
-      _client.auth.updateUser(UserAttributes(password: password));
+  /// Nouveau mot de passe choisi par l'utilisateur (remplace le provisoire).
+  Future<void> updatePassword(String password) async {
+    await _client.auth.updateUser(UserAttributes(password: password));
+    await _client.rpc('password_changed');
+  }
 
   Future<Profile?> loadProfile() async {
     final user = _client.auth.currentUser;

@@ -2,6 +2,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models.dart';
 
+typedef NewStudentData = ({
+  String fullName,
+  String identifier,
+  String password,
+});
+
 class ClassRepository {
   ClassRepository(this._client);
 
@@ -10,9 +16,7 @@ class ClassRepository {
   Future<List<SchoolClass>> myClasses() async {
     final rows = await _client
         .from('classes')
-        .select(
-          'id, name, school_year, invite_code, invite_open, class_members(count)',
-        )
+        .select('id, name, school_year, class_members(count)')
         .order('created_at');
     return rows.map(SchoolClass.fromJson).toList();
   }
@@ -21,18 +25,10 @@ class ClassRepository {
     final row = await _client
         .from('classes')
         .insert({'name': name.trim()})
-        .select('id, name, school_year, invite_code, invite_open')
+        .select('id, name, school_year')
         .single();
     return SchoolClass.fromJson(row);
   }
-
-  Future<void> setInviteOpen(String classId, bool open) =>
-      _client.from('classes').update({'invite_open': open}).eq('id', classId);
-
-  Future<String> regenerateCode(String classId) async => await _client.rpc(
-    'regenerate_invite_code',
-    params: {'p_class_id': classId},
-  ) as String;
 
   Future<List<StudentRow>> students({String? classId}) async {
     var query = _client.from('students_overview').select();
@@ -46,21 +42,43 @@ class ClassRepository {
       .delete()
       .match({'class_id': classId, 'student_id': studentId});
 
-  Future<void> createStudent({
-    required String fullName,
-    required String identifier,
-    required String password,
+  Future<void> createStudent(NewStudentData s, {String? classId}) =>
+      _client.functions.invoke(
+        'admin-users',
+        body: {
+          'action': 'create_student',
+          'full_name': s.fullName,
+          'identifier': s.identifier,
+          'password': s.password,
+          'class_id': ?classId,
+        },
+      );
+
+  /// Ajout en masse. Retourne, pour chaque élève, null si créé, sinon l'erreur.
+  Future<List<String?>> createStudents(
+    List<NewStudentData> students, {
     String? classId,
-  }) => _client.functions.invoke(
-    'admin-users',
-    body: {
-      'action': 'create_student',
-      'full_name': fullName,
-      'identifier': identifier,
-      'password': password,
-      'class_id': ?classId,
-    },
-  );
+  }) async {
+    final res = await _client.functions.invoke(
+      'admin-users',
+      body: {
+        'action': 'create_students',
+        'class_id': ?classId,
+        'students': [
+          for (final s in students)
+            {
+              'full_name': s.fullName,
+              'identifier': s.identifier,
+              'password': s.password,
+            },
+        ],
+      },
+    );
+    final results = (res.data as Map<String, dynamic>)['results'] as List;
+    return [
+      for (final r in results) (r as Map<String, dynamic>)['error'] as String?,
+    ];
+  }
 
   Future<void> resetStudentPassword(String userId, String password) =>
       _client.functions.invoke(

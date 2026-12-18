@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/class_repository.dart';
 import '../../data/models.dart';
 import '../../data/session.dart';
-import '../widgets/common.dart';
 
 /// Espace personnel de l'élève. Les évaluations arrivent à l'étape 3.
 class EleveHomePage extends StatefulWidget {
@@ -24,42 +23,6 @@ class _EleveHomePageState extends State<EleveHomePage> {
   late Future<List<SchoolClass>> _future = widget.classes.myClasses();
 
   void _reload() => setState(() => _future = widget.classes.myClasses());
-
-  Future<void> _joinClass() async {
-    final code = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        final ctrl = TextEditingController();
-        return AlertDialog(
-          title: const Text('Rejoindre une classe'),
-          content: TextField(
-            controller: ctrl,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'Code d\'invitation'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, ctrl.text),
-              child: const Text('Rejoindre'),
-            ),
-          ],
-        );
-      },
-    );
-    if (code == null || code.trim().isEmpty) return;
-    try {
-      final name = await widget.session.auth.joinClass(code);
-      if (mounted) showInfo(context, 'Vous avez rejoint $name.');
-      _reload();
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +73,9 @@ class _EleveHomePageState extends State<EleveHomePage> {
                     child: ListTile(
                       leading: Icon(Icons.info_outline),
                       title: Text('Vous n\'êtes rattaché à aucune classe.'),
-                      subtitle: Text('Demandez le code à votre professeur.'),
+                      subtitle: Text(
+                        'Votre professeur vous ajoutera à votre classe.',
+                      ),
                     ),
                   ),
                 for (final c in list)
@@ -140,11 +105,6 @@ class _EleveHomePageState extends State<EleveHomePage> {
             );
           },
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _joinClass,
-        icon: const Icon(Icons.group_add),
-        label: const Text('Rejoindre une classe'),
       ),
     );
   }
