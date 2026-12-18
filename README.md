@@ -14,7 +14,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 | Étape | Contenu | État |
 |---|---|---|
 | 1 | Socle : connexion (e-mail ou téléphone), rôles, classes, comptes élèves créés par le prof | ✅ fait |
-| 2 | Banque d'exercices, LaTeX, import des QCM générés par IA, relecture | à venir |
+| 2 | Banque d'exercices, LaTeX, figures, QCM générés par IA avec relecture, entraînement libre | ✅ fait |
 | 3 | Évaluations hors ligne : clé d'accès, paquet chiffré, chrono, synchronisation, notation serveur | à venir |
 | 4 | Protections : mode avion, verrouillage d'écran, incidents | à venir |
 | 5 | Études de fonction : photos de copie vers PDF, correction par grille | à venir |
@@ -26,7 +26,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 1. Créer un compte sur https://supabase.com puis un projet (région la plus proche : Europe).
 2. **Authentication → Sign In / Providers** : désactiver *Allow new users to sign up*
    (seul le prof crée les comptes) et, dans *Email*, désactiver *Confirm email*.
-3. **SQL Editor** : coller et exécuter `supabase/migrations/20261218000001_socle.sql`.
+3. **SQL Editor** : exécuter dans l'ordre les fichiers de `supabase/migrations/`.
 4. **Project Settings → API Keys** : noter l'URL du projet et la clé *publishable*.
 
 ### 2. Devenir prof-administrateur
@@ -71,6 +71,16 @@ La clé *publishable* est publique par conception : la sécurité repose sur les
   Les comptes par e-mail peuvent aussi recevoir un lien de réinitialisation.
 - Un numéro (77 123 45 67, +221…) est converti en adresse technique
   `221771234567@tel.plateforme-s2.invalid` : Supabase n'envoie aucun SMS.
+
+## Créer un QCM avec une IA (gratuit, sans clé d'API)
+1. *Exercices → Créer un QCM avec une IA* : coller l'énoncé (ou prévoir sa photo).
+2. *Copier la consigne*, la coller dans ChatGPT, Gemini ou Claude (avec la photo si besoin).
+3. Coller la réponse de l'IA puis *Analyser et relire* : le QCM s'ouvre en brouillon.
+4. Corriger si besoin, cocher « J'ai vérifié la bonne réponse » pour chaque question,
+   puis *Valider et publier*. Sans ces cases cochées, la publication est refusée.
+
+Un exercice « disponible en entraînement libre » est visible des élèves avec ses corrigés.
+Sinon il est réservé aux évaluations notées et ses corrigés restent sur le serveur.
 
 ## Tests
 ```bash

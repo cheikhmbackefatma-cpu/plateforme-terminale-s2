@@ -1,0 +1,177 @@
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/exercise_repository.dart';
+import '../../../domain/ai_import.dart';
+import '../../../domain/exercise.dart';
+import '../../widgets/common.dart';
+
+/// Création d'un QCM avec une IA externe gratuite, sans clé d'API :
+/// le prof copie la consigne dans l'IA, puis colle sa réponse ici.
+class AiImportPage extends StatefulWidget {
+  const AiImportPage({super.key, required this.repo});
+
+  final ExerciseRepository repo;
+
+  @override
+  State<AiImportPage> createState() => _AiImportPageState();
+}
+
+class _AiImportPageState extends State<AiImportPage> {
+  final _source = TextEditingController();
+  final _response = TextEditingController();
+  List<Chapter> _chapters = [];
+  int? _chapterId;
+  int _count = 5;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.repo.chapters().then((c) => setState(() => _chapters = c));
+  }
+
+  @override
+  void dispose() {
+    _source.dispose();
+    _response.dispose();
+    super.dispose();
+  }
+
+  String get _prompt => buildAiPrompt(
+    exercise: _source.text.trim().isEmpty
+        ? '(voir la photo jointe)'
+        : _source.text.trim(),
+    chapter: _chapters.where((c) => c.id == _chapterId).firstOrNull?.title,
+    questionCount: _count,
+  );
+
+  void _analyse() {
+    try {
+      final r = parseAiResponse(
+        _response.text,
+        chapters: _chapters,
+        defaultChapterId: _chapterId ?? _chapters.first.id,
+      );
+      if (_chapterId != null) r.exercise.chapterId = _chapterId!;
+      setState(() => _error = null);
+      context.pushReplacement(
+        '/prof/exercices/nouveau',
+        extra: (exercise: r.exercise, warnings: r.warnings),
+      );
+    } on FormatException catch (e) {
+      setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Theme.of(context).textTheme.titleMedium;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Créer un QCM avec une IA')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text('1. Votre exercice', style: title),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _source,
+                minLines: 5,
+                maxLines: 12,
+                decoration: const InputDecoration(
+                  hintText:
+                      'Collez ou tapez l\'énoncé (formules en LaTeX possibles). '
+                      'Avec une photo, laissez vide et joignez la photo dans l\'IA.',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 16,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  DropdownMenu<int?>(
+                    label: const Text('Chapitre'),
+                    initialSelection: _chapterId,
+                    dropdownMenuEntries: [
+                      const DropdownMenuEntry(
+                        value: null,
+                        label: 'Laisser l\'IA proposer',
+                      ),
+                      for (final c in _chapters)
+                        DropdownMenuEntry(value: c.id, label: c.title),
+                    ],
+                    onSelected: (v) => setState(() => _chapterId = v),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Questions : '),
+                      DropdownButton<int>(
+                        value: _count,
+                        items: [
+                          for (final n in [3, 4, 5, 6, 8, 10])
+                            DropdownMenuItem(value: n, child: Text('$n')),
+                        ],
+                        onChanged: (v) => setState(() => _count = v ?? 5),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Text('2. Copiez la consigne dans une IA gratuite', style: title),
+              const SizedBox(height: 4),
+              const Text(
+                'ChatGPT, Gemini, Claude ou une autre. Ajoutez la photo de '
+                'l\'énoncé si besoin.',
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.copy),
+                label: const Text('Copier la consigne'),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: _prompt));
+                  showInfo(context, 'Consigne copiée : collez-la dans l\'IA');
+                },
+              ),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text('Voir la consigne'),
+                children: [SelectableText(_prompt)],
+              ),
+              const SizedBox(height: 16),
+              Text('3. Collez la réponse de l\'IA', style: title),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _response,
+                minLines: 6,
+                maxLines: 16,
+                decoration: InputDecoration(
+                  hintText: '{ "titre": ..., "questions": [...] }',
+                  errorText: _error,
+                  errorMaxLines: 3,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                icon: const Icon(Icons.fact_check),
+                label: const Text('Analyser et relire'),
+                onPressed: _chapters.isEmpty ? null : _analyse,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Le QCM s\'ouvre en brouillon : vous vérifiez chaque bonne '
+                'réponse avant de le publier.',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

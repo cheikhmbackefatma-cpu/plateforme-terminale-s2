@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config.dart';
 import 'data/auth_repository.dart';
 import 'data/class_repository.dart';
+import 'data/exercise_repository.dart';
 import 'data/session.dart';
 import 'router.dart';
 import 'ui/theme.dart';
@@ -21,7 +22,13 @@ Future<void> main() async {
   final client = Supabase.instance.client;
   final session = AppSession(AuthRepository(client));
   await session.refresh();
-  runApp(PlateformeApp(session: session, classes: ClassRepository(client)));
+  runApp(
+    PlateformeApp(
+      session: session,
+      classes: ClassRepository(client),
+      exercises: ExerciseRepository(client),
+    ),
+  );
 }
 
 class PlateformeApp extends StatefulWidget {
@@ -29,17 +36,23 @@ class PlateformeApp extends StatefulWidget {
     super.key,
     required this.session,
     required this.classes,
+    required this.exercises,
   });
 
   final AppSession session;
   final ClassRepository classes;
+  final ExerciseRepository exercises;
 
   @override
   State<PlateformeApp> createState() => _PlateformeAppState();
 }
 
 class _PlateformeAppState extends State<PlateformeApp> {
-  late final _router = buildRouter(widget.session, widget.classes);
+  late final _router = buildRouter(
+    widget.session,
+    widget.classes,
+    widget.exercises,
+  );
 
   @override
   Widget build(BuildContext context) {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/class_repository.dart';
 import '../../data/models.dart';
 import '../../data/session.dart';
+import 'entrainement/practice_pages.dart';
 
 /// Espace personnel de l'élève. Les évaluations arrivent à l'étape 3.
 class EleveHomePage extends StatefulWidget {
@@ -86,6 +87,8 @@ class _EleveHomePageState extends State<EleveHomePage> {
                       subtitle: Text('Année ${c.schoolYear}'),
                     ),
                   ),
+                const SizedBox(height: 24),
+                const PracticeShortcut(),
                 const SizedBox(height: 24),
                 Text(
                   'Mes évaluations',

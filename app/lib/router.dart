@@ -2,10 +2,16 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/class_repository.dart';
+import 'data/exercise_repository.dart';
+import 'domain/exercise.dart';
 import 'data/session.dart';
 import 'ui/auth/login_page.dart';
 import 'ui/auth/password_pages.dart';
 import 'ui/eleve/eleve_home_page.dart';
+import 'ui/eleve/entrainement/practice_pages.dart';
+import 'ui/prof/exercices/ai_import_page.dart';
+import 'ui/prof/exercices/exercise_bank_page.dart';
+import 'ui/prof/exercices/exercise_editor_page.dart';
 import 'ui/prof/class_detail_page.dart';
 import 'ui/prof/prof_home_page.dart';
 import 'ui/prof/students_page.dart';
@@ -34,7 +40,11 @@ String? redirectFor({
   return allowed ? null : home;
 }
 
-GoRouter buildRouter(AppSession session, ClassRepository classes) {
+GoRouter buildRouter(
+  AppSession session,
+  ClassRepository classes,
+  ExerciseRepository exercises,
+) {
   return GoRouter(
     initialLocation: '/chargement',
     refreshListenable: session,
@@ -65,11 +75,49 @@ GoRouter buildRouter(AppSession session, ClassRepository classes) {
       GoRoute(
         path: '/eleve',
         builder: (_, _) => EleveHomePage(session: session, classes: classes),
+        routes: [
+          GoRoute(
+            path: 'entrainement',
+            builder: (_, _) => PracticeHomePage(repo: exercises),
+          ),
+          GoRoute(
+            path: 'exercice/:id',
+            builder: (_, state) => PracticeExercisePage(
+              repo: exercises,
+              exerciseId: state.pathParameters['id']!,
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/prof',
         builder: (_, _) => ProfHomePage(session: session, classes: classes),
         routes: [
+          GoRoute(
+            path: 'exercices',
+            builder: (_, _) => ExerciseBankPage(repo: exercises),
+            routes: [
+              GoRoute(
+                path: 'import',
+                builder: (_, _) => AiImportPage(repo: exercises),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, state) {
+                  final id = state.pathParameters['id']!;
+                  final extra =
+                      state.extra
+                          as ({Exercise exercise, List<String> warnings})?;
+                  return ExerciseEditorPage(
+                    repo: exercises,
+                    exerciseId: id == 'nouveau' ? null : id,
+                    draft: extra?.exercise,
+                    warnings: extra?.warnings ?? const [],
+                  );
+                },
+              ),
+            ],
+          ),
           GoRoute(
             path: 'eleves',
             builder: (_, _) => StudentsPage(classes: classes),

@@ -228,11 +228,9 @@ class Exercise {
         : ExerciseStatus.brouillon,
     source: j['source'] as String? ?? 'manuel',
     practice: j['practice'] as bool? ?? true,
-    questions:
-        ((j['questions'] as List?) ?? [])
-            .map((q) => Question.fromJson(q as Map<String, dynamic>))
-            .toList()
-          ..sort((a, b) => 0),
+    questions: _sortedByPosition(j['questions'] as List? ?? [])
+        .map(Question.fromJson)
+        .toList(),
   );
 
   Map<String, dynamic> toJson({required bool publish}) => {
@@ -258,3 +256,9 @@ class Exercise {
     ],
   ];
 }
+
+List<Map<String, dynamic>> _sortedByPosition(List<dynamic> rows) =>
+    rows.cast<Map<String, dynamic>>().toList()..sort(
+      (a, b) =>
+          (a['position'] as int? ?? 0).compareTo(b['position'] as int? ?? 0),
+    );

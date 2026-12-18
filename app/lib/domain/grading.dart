@@ -58,8 +58,23 @@ String normalizeShortAnswer(String raw) {
       .replaceAll(r'\times', '*')
       .replaceAll('×', '*')
       .replaceAll(r'\cdot', '*');
+  // \frac{a}{b} → (a)/(b), \dfrac et \tfrac aussi
+  final frac = RegExp(r'\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}');
+  while (frac.hasMatch(s)) {
+    s = s.replaceAllMapped(frac, (m) => '(${m[1]})/(${m[2]})');
+  }
+  // \ln, \sqrt, \pi… → ln, sqrt, pi ; accolades supprimées
+  s = s.replaceAll(r'\infty', '∞');
+  s = s.replaceAllMapped(RegExp(r'\\([a-z]+)'), (m) => m[1]!);
+  s = s.replaceAll(RegExp(r'[{}]'), '');
   s = s.replaceAll('−', '-').replaceAll(',', '.');
   s = s.replaceAll(RegExp(r'\s+'), '');
+  // ln(2) = ln2, sqrt(3) = sqrt3 ; (1)/(2) = 1/2
+  s = s.replaceAllMapped(
+    RegExp(r'(ln|log|exp|sin|cos|tan|sqrt)\(([a-z0-9.]+)\)'),
+    (m) => '${m[1]}${m[2]}',
+  );
+  s = s.replaceAllMapped(RegExp(r'\(([a-z0-9.]+)\)'), (m) => m[1]!);
   s = s.replaceAll(RegExp(r'\.$'), '');
   return s;
 }
