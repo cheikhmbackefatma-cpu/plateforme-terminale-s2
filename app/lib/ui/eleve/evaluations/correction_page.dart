@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/evaluation_repository.dart';
 import '../../../domain/exercise.dart';
+import '../../../domain/paper.dart';
 import '../../widgets/math_text.dart';
 import '../../widgets/question_input.dart';
 
@@ -57,6 +58,7 @@ class CorrectionPage extends StatelessWidget {
                     'Partie corrigée automatiquement : $score / $total points',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  PaperFeedback(repo: repo, attemptId: attemptId),
                   for (final (i, r) in rows.indexed)
                     Card(
                       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -124,6 +126,74 @@ class CorrectionPage extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Correction de la partie rédigée (grille, remarques, commentaire), affichée
+/// seulement une fois la copie papier corrigée par le prof.
+class PaperFeedback extends StatelessWidget {
+  const PaperFeedback({super.key, required this.repo, required this.attemptId});
+
+  final EvaluationRepository repo;
+  final String attemptId;
+
+  Future<(AttemptRow, EvaluationInfo)?> _load() async {
+    final a = await repo.attempt(attemptId);
+    if (a.paperStatus != 'corrigee') return null;
+    return (a, await repo.get(a.evaluationId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: _load(),
+      builder: (context, snap) {
+        final data = snap.data;
+        if (data == null) return const SizedBox.shrink();
+        final (a, e) = data;
+        final theme = Theme.of(context);
+        return Card(
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Partie rédigée : ${formatPoints(a.paperScore ?? 0)} / '
+                  '${formatPoints(e.paperPoints)} points',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                for (final c in e.rubric)
+                  Row(
+                    children: [
+                      Expanded(child: Text(c.label)),
+                      Text(
+                        '${formatPoints(a.paperRubric[c.id] ?? 0)} / '
+                        '${formatPoints(c.points)}',
+                      ),
+                    ],
+                  ),
+                if (a.paperAnnotations.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text('Remarques', style: theme.textTheme.titleSmall),
+                  for (final n in a.paperAnnotations)
+                    Text('Page ${n.page} : ${n.text}'),
+                ],
+                if ((a.paperComment ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    a.paperComment!,
+                    style: const TextStyle(fontStyle: FontStyle.italic),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/attempt.dart';
 import '../domain/evaluation_package.dart';
 import '../domain/exercise.dart';
+import '../domain/paper.dart';
 import 'exercise_repository.dart';
 import 'local/local_store.dart';
 
@@ -22,6 +24,8 @@ class EvaluationInfo {
     required this.networkRule,
     this.packageSize,
     this.publishedAt,
+    this.paperPoints = 0,
+    this.rubric = const [],
   });
 
   final String id;
@@ -36,14 +40,18 @@ class EvaluationInfo {
   final String networkRule;
   final int? packageSize;
   final DateTime? publishedAt;
+  final double paperPoints;
+  final List<RubricCriterion> rubric;
 
+  bool get hasPaper => paperPoints > 0;
   bool get published => publishedAt != null;
   bool isOpen(DateTime now) => now.isAfter(opensAt) && now.isBefore(closesAt);
   bool isClosed(DateTime now) => now.isAfter(closesAt);
 
   static const columns =
       'id, class_id, title, kind, duration_minutes, opens_at, closes_at, '
-      'shuffle, max_attempts, network_rule, package_size, published_at';
+      'shuffle, max_attempts, network_rule, package_size, published_at, '
+      'paper_points, rubric';
 
   factory EvaluationInfo.fromJson(Map<String, dynamic> j) => EvaluationInfo(
     id: j['id'] as String,
@@ -60,6 +68,11 @@ class EvaluationInfo {
     publishedAt: j['published_at'] == null
         ? null
         : DateTime.parse(j['published_at'] as String).toLocal(),
+    paperPoints: (j['paper_points'] as num?)?.toDouble() ?? 0,
+    rubric: [
+      for (final r in j['rubric'] as List? ?? [])
+        RubricCriterion.fromJson(r as Map<String, dynamic>),
+    ],
   );
 
   Map<String, dynamic> toJson() => {
@@ -75,6 +88,7 @@ class EvaluationInfo {
     'network_rule': networkRule,
     'package_size': packageSize,
     'published_at': publishedAt?.toUtc().toIso8601String(),
+    'paper_points': paperPoints,
   };
 }
 
@@ -91,6 +105,16 @@ class AttemptRow {
     required this.submitReason,
     required this.incidents,
     required this.elapsedSeconds,
+    this.autoScore,
+    this.autoTotal,
+    this.paperStatus = 'aucune',
+    this.paperPath,
+    this.paperPages,
+    this.paperDelaySeconds,
+    this.paperScore,
+    this.paperRubric = const {},
+    this.paperAnnotations = const [],
+    this.paperComment,
   });
 
   final String id;
@@ -103,6 +127,24 @@ class AttemptRow {
   final String submitReason;
   final List<Incident> incidents;
   final int elapsedSeconds;
+  final double? autoScore;
+  final double? autoTotal;
+
+  /// aucune, attendue, recue, corrigee
+  final String paperStatus;
+  final String? paperPath;
+  final int? paperPages;
+  final int? paperDelaySeconds;
+  final double? paperScore;
+  final Map<String, double> paperRubric;
+  final List<({int page, String text})> paperAnnotations;
+  final String? paperComment;
+
+  static const columns =
+      'id, evaluation_id, student_id, submitted_at, note20, late, submit_reason, '
+      'incidents, elapsed_seconds, auto_score, auto_total, paper_status, paper_path, '
+      'paper_pages, paper_delay_seconds, paper_score, paper_rubric, '
+      'paper_annotations, paper_comment, profiles(full_name)';
 
   factory AttemptRow.fromJson(Map<String, dynamic> j) => AttemptRow(
     id: j['id'] as String,
@@ -118,6 +160,22 @@ class AttemptRow {
         Incident.fromJson(i as Map<String, dynamic>),
     ],
     elapsedSeconds: j['elapsed_seconds'] as int? ?? 0,
+    autoScore: (j['auto_score'] as num?)?.toDouble(),
+    autoTotal: (j['auto_total'] as num?)?.toDouble(),
+    paperStatus: j['paper_status'] as String? ?? 'aucune',
+    paperPath: j['paper_path'] as String?,
+    paperPages: j['paper_pages'] as int?,
+    paperDelaySeconds: j['paper_delay_seconds'] as int?,
+    paperScore: (j['paper_score'] as num?)?.toDouble(),
+    paperRubric: {
+      for (final e in (j['paper_rubric'] as Map? ?? {}).entries)
+        e.key as String: (e.value as num).toDouble(),
+    },
+    paperAnnotations: [
+      for (final a in j['paper_annotations'] as List? ?? [])
+        (page: (a as Map)['page'] as int, text: a['text'] as String),
+    ],
+    paperComment: j['paper_comment'] as String?,
   );
 }
 
@@ -187,8 +245,12 @@ class EvaluationRepository {
     required bool shuffle,
     required String networkRule,
     required String accessCode,
+    double paperPoints = 0,
+    List<RubricCriterion> rubric = const [],
   }) async {
     final data = {
+      'paper_points': paperPoints,
+      'rubric': rubric.map((r) => r.toJson()).toList(),
       'class_id': classId,
       'title': title.trim(),
       'kind': kind,
@@ -238,6 +300,8 @@ class EvaluationRepository {
       networkRule: e.networkRule,
       exercises: exercises,
       images: images,
+      paperPoints: e.paperPoints,
+      rubric: e.rubric,
     );
     final envelope = await encryptPackage(package, accessCode);
     await _client.rpc(
@@ -258,13 +322,39 @@ class EvaluationRepository {
   Future<void> delete(String id) =>
       _client.from('evaluations').delete().eq('id', id);
 
-  Future<List<AttemptRow>> attempts({String? evaluationId}) async {
-    var q = _client
+  Future<AttemptRow> attempt(String id) async => AttemptRow.fromJson(
+    await _client
         .from('attempts')
-        .select(
-          'id, evaluation_id, student_id, submitted_at, note20, late, '
-          'submit_reason, incidents, elapsed_seconds, profiles(full_name)',
-        );
+        .select(AttemptRow.columns)
+        .eq('id', id)
+        .single(),
+  );
+
+  Future<Uint8List> paperPdf(String path) =>
+      _client.storage.from('copies').download(path);
+
+  Future<double?> gradePaper(
+    String attemptId, {
+    required Map<String, double> rubric,
+    required List<({int page, String text})> annotations,
+    required String comment,
+  }) async {
+    final note = await _client.rpc(
+      'grade_paper',
+      params: {
+        'p_attempt_id': attemptId,
+        'p_rubric': rubric,
+        'p_annotations': [
+          for (final a in annotations) {'page': a.page, 'text': a.text},
+        ],
+        'p_comment': comment,
+      },
+    );
+    return (note as num?)?.toDouble();
+  }
+
+  Future<List<AttemptRow>> attempts({String? evaluationId}) async {
+    var q = _client.from('attempts').select(AttemptRow.columns);
     if (evaluationId != null) q = q.eq('evaluation_id', evaluationId);
     final rows = await q.order('submitted_at');
     return rows.map(AttemptRow.fromJson).toList();
@@ -359,6 +449,48 @@ class EvaluationRepository {
 
   /// Notes déjà reçues par le serveur pour l'élève connecté.
   Future<List<AttemptRow>> myServerAttempts() => attempts();
+
+  static String paperKey(String attemptId) => 'paper_$attemptId';
+
+  Future<void> savePaper(LocalAttempt a, Uint8List pdf, int pages) async {
+    await _store.write(paperKey(a.id), base64Encode(pdf));
+    a
+      ..paperPages = pages
+      ..paperCapturedAt = DateTime.now()
+      ..paperUploaded = false;
+    await saveLocal(a);
+  }
+
+  /// Envoie le PDF de la copie papier (après la copie elle-même).
+  Future<void> uploadPaper(LocalAttempt a) async {
+    final data = await _store.read(paperKey(a.id));
+    if (data == null) return;
+    final uid = _client.auth.currentUser!.id;
+    final path = '$uid/${a.id}.pdf';
+    await _client.storage
+        .from('copies')
+        .uploadBinary(
+          path,
+          base64Decode(data),
+          fileOptions: const FileOptions(
+            contentType: 'application/pdf',
+            upsert: true,
+          ),
+        );
+    await _client.rpc(
+      'register_paper_copy',
+      params: {
+        'p_attempt_id': a.id,
+        'p_path': path,
+        'p_pages': a.paperPages,
+        'p_captured_at': a.paperCapturedAt?.toUtc().toIso8601String(),
+        'p_delay_seconds': a.paperDelaySeconds,
+      },
+    );
+    a.paperUploaded = true;
+    await saveLocal(a);
+    await _store.delete(paperKey(a.id));
+  }
 
   Future<void> submit(LocalAttempt a) async {
     final rows = await _client.rpc(

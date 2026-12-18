@@ -11,6 +11,7 @@ import '../../../domain/evaluation_package.dart';
 import '../../../domain/exam_guard.dart';
 import '../../../domain/exercise.dart';
 import '../../../platform/lockdown.dart';
+import 'paper_capture_page.dart';
 import '../../widgets/math_text.dart';
 import '../../widgets/question_input.dart';
 
@@ -26,12 +27,14 @@ class ExamPage extends StatefulWidget {
     required this.attempt,
     this.lockdown = const Lockdown(),
     this.offlineChanges,
+    this.studentName = '',
   });
 
   final EvaluationRepository repo;
   final EvaluationPackage package;
   final LocalAttempt attempt;
   final Lockdown lockdown;
+  final String studentName;
 
   /// Pour les tests : flux « hors ligne ? » (par défaut, celui du système).
   final Stream<bool>? offlineChanges;
@@ -191,6 +194,19 @@ class _ExamPageState extends State<ExamPage> {
         ],
       ),
     );
+    if (!mounted) return;
+    if (widget.package.hasPaper) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<bool>(
+          builder: (_) => PaperCapturePage(
+            repo: widget.repo,
+            attempt: a,
+            title: widget.package.title,
+            studentName: widget.studentName,
+          ),
+        ),
+      );
+    }
     if (mounted) Navigator.of(context).pop();
   }
 

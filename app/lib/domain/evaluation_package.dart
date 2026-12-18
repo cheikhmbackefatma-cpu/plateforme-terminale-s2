@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 
 import 'exercise.dart';
+import 'paper.dart';
 
 /// Paquet d'une évaluation téléchargé par l'élève avant l'épreuve.
 ///
@@ -20,7 +21,10 @@ class EvaluationPackage {
     required this.networkRule,
     required this.exercises,
     Map<String, String>? images,
-  }) : images = images ?? {};
+    this.paperPoints = 0,
+    List<RubricCriterion>? rubric,
+  }) : images = images ?? {},
+       rubric = rubric ?? [];
 
   final String evaluationId;
   final String title;
@@ -33,6 +37,12 @@ class EvaluationPackage {
   /// Images des énoncés, en base64, par chemin : disponibles hors ligne.
   final Map<String, String> images;
 
+  /// Partie rédigée sur papier (étude de fonction), photographiée à la fin.
+  final double paperPoints;
+  final List<RubricCriterion> rubric;
+
+  bool get hasPaper => paperPoints > 0;
+
   List<Question> get questions => [for (final e in exercises) ...e.questions];
 
   Map<String, dynamic> toJson() => {
@@ -43,6 +53,8 @@ class EvaluationPackage {
     'shuffle': shuffle,
     'network_rule': networkRule,
     'images': images,
+    'paper_points': paperPoints,
+    'rubric': rubric.map((r) => r.toJson()).toList(),
     'exercises': [
       for (final e in exercises)
         {
@@ -76,6 +88,11 @@ class EvaluationPackage {
         shuffle: j['shuffle'] as bool? ?? false,
         networkRule: j['network_rule'] as String? ?? 'soumettre',
         images: (j['images'] as Map? ?? {}).cast<String, String>(),
+        paperPoints: (j['paper_points'] as num?)?.toDouble() ?? 0,
+        rubric: [
+          for (final r in j['rubric'] as List? ?? [])
+            RubricCriterion.fromJson(r as Map<String, dynamic>),
+        ],
         exercises: [
           for (final e in j['exercises'] as List)
             Exercise.fromJson({

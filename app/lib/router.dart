@@ -18,6 +18,7 @@ import 'ui/prof/class_detail_page.dart';
 import 'ui/prof/evaluations/attempts_page.dart';
 import 'ui/prof/evaluations/evaluation_editor_page.dart';
 import 'ui/prof/evaluations/evaluations_page.dart';
+import 'ui/prof/evaluations/paper_grading_page.dart';
 import 'ui/prof/exercices/ai_import_page.dart';
 import 'ui/prof/exercices/exercise_bank_page.dart';
 import 'ui/prof/exercices/exercise_editor_page.dart';
@@ -108,6 +109,7 @@ GoRouter buildRouter(AppServices s) {
                 repo: s.evaluations,
                 package: args.package,
                 attempt: args.attempt,
+                studentName: s.session.profile?.fullName ?? '',
               );
             },
           ),
@@ -181,6 +183,15 @@ GoRouter buildRouter(AppServices s) {
               attemptId: state.pathParameters['id']!,
               title: 'Copie',
             ),
+            routes: [
+              GoRoute(
+                path: 'papier',
+                builder: (_, state) => PaperGradingPage(
+                  repo: s.evaluations,
+                  attemptId: state.pathParameters['id']!,
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: 'eleves',

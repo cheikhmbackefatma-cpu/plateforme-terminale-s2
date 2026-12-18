@@ -43,15 +43,21 @@ class SyncService extends ChangeNotifier {
     if (syncing) return;
     syncing = true;
     try {
-      final waiting = (await repo.localAttempts())
-          .where((a) => a.status == AttemptStatus.aEnvoyer)
+      final all = await repo.localAttempts();
+      final waiting = all
+          .where(
+            (a) =>
+                a.status == AttemptStatus.aEnvoyer ||
+                (a.status == AttemptStatus.envoyee && a.paperPending),
+          )
           .toList();
       pending = waiting.length;
       notifyListeners();
       if (!online) return;
       for (final a in waiting) {
         try {
-          await repo.submit(a);
+          if (a.status == AttemptStatus.aEnvoyer) await repo.submit(a);
+          if (a.paperPending) await repo.uploadPaper(a);
           pending--;
           lastError = null;
         } catch (e) {

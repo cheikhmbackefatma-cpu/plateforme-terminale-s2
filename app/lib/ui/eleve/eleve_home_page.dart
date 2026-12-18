@@ -100,6 +100,7 @@ class _EleveHomePageState extends State<EleveHomePage> {
                   key: _evals,
                   repo: widget.services.evaluations,
                   sync: widget.services.sync,
+                  studentName: profile.fullName,
                 ),
               ],
             );

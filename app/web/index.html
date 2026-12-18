@@ -43,6 +43,8 @@
 
   <title>plateforme_s2</title>
   <link rel="manifest" href="manifest.json">
+  <!-- pdf.js hébergé avec l'app (affichage des copies PDF), sans dépendre d'un CDN. -->
+  <script>window.dartPdfJsBaseUrl = new URL("pdfjs/", document.baseURI).href;</script>
 </head>
 <body>
   <!--

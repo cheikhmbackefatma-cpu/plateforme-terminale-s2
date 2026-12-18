@@ -43,6 +43,9 @@ class LocalAttempt {
     this.autoScore,
     this.autoTotal,
     this.syncError,
+    this.paperPages,
+    this.paperCapturedAt,
+    this.paperUploaded = false,
   }) : responses = responses ?? {},
        incidents = incidents ?? [];
 
@@ -67,6 +70,19 @@ class LocalAttempt {
   double? autoScore;
   double? autoTotal;
   String? syncError;
+
+  /// Partie papier : nombre de pages photographiées (PDF gardé à part sur
+  /// l'appareil), heure des photos, envoi effectué.
+  int? paperPages;
+  DateTime? paperCapturedAt;
+  bool paperUploaded;
+
+  bool get paperPending => paperPages != null && !paperUploaded;
+
+  /// Délai entre la fin de l'épreuve et la prise des photos, montré au prof.
+  int? get paperDelaySeconds => paperCapturedAt == null || submittedAt == null
+      ? null
+      : paperCapturedAt!.difference(submittedAt!).inSeconds;
 
   int get durationSeconds => durationMinutes * 60;
 
@@ -94,6 +110,9 @@ class LocalAttempt {
     'auto_score': autoScore,
     'auto_total': autoTotal,
     'sync_error': syncError,
+    'paper_pages': paperPages,
+    'paper_captured_at': paperCapturedAt?.toUtc().toIso8601String(),
+    'paper_uploaded': paperUploaded,
   };
 
   factory LocalAttempt.fromJson(Map<String, dynamic> j) => LocalAttempt(
@@ -117,6 +136,11 @@ class LocalAttempt {
     autoScore: (j['auto_score'] as num?)?.toDouble(),
     autoTotal: (j['auto_total'] as num?)?.toDouble(),
     syncError: j['sync_error'] as String?,
+    paperPages: j['paper_pages'] as int?,
+    paperCapturedAt: j['paper_captured_at'] == null
+        ? null
+        : DateTime.parse(j['paper_captured_at'] as String),
+    paperUploaded: j['paper_uploaded'] as bool? ?? false,
   );
 
   /// Données envoyées au serveur (fonction submit_attempt).

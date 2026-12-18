@@ -7,6 +7,7 @@ import '../../../data/exercise_repository.dart';
 import '../../../data/models.dart';
 import '../../../domain/evaluation_package.dart';
 import '../../../domain/exercise.dart';
+import '../../../domain/paper.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 import '../../widgets/common.dart';
 
@@ -43,6 +44,8 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
   DateTime _closes = DateTime.now().add(const Duration(days: 2));
   bool _shuffle = true;
   String _rule = 'soumettre';
+  bool _paper = false;
+  List<RubricCriterion> _rubric = defaultStudyRubric();
   final _selected = <String>[];
   bool _published = false;
   bool _loading = true;
@@ -72,6 +75,8 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
         _shuffle = e.shuffle;
         _rule = e.networkRule;
         _published = e.published;
+        _paper = e.hasPaper;
+        if (e.rubric.isNotEmpty) _rubric = [...e.rubric];
         _code.text = await widget.repo.accessCode(_id!) ?? _code.text;
         _selected.addAll(await widget.repo.exerciseIds(_id!));
       }
@@ -107,6 +112,12 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
     if (normalizeAccessCode(_code.text).length < 6) {
       return 'La clé d\'accès doit avoir au moins 6 caractères.';
     }
+    if (_paper) {
+      if (_rubric.isEmpty) return 'Ajoutez au moins un critère à la grille.';
+      if (_rubric.any((r) => r.label.trim().isEmpty || r.points <= 0)) {
+        return 'Chaque critère doit avoir un intitulé et des points.';
+      }
+    }
     return null;
   }
 
@@ -133,6 +144,8 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
         shuffle: _shuffle,
         networkRule: _rule,
         accessCode: _code.text,
+        paperPoints: _paper ? _paperTotal : 0,
+        rubric: _paper ? _rubric : const [],
       );
       if (publish) {
         final info = await widget.repo.get(_id!);
@@ -177,6 +190,111 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  double get _paperTotal => _rubric.fold(0, (s, r) => s + r.points);
+
+  Future<void> _editCriterion([RubricCriterion? c]) async {
+    final label = TextEditingController(text: c?.label ?? '');
+    final points = TextEditingController(
+      text: c == null ? '2' : formatPoints(c.points),
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(c == null ? 'Nouveau critère' : 'Critère'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: label,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Intitulé'),
+            ),
+            TextField(
+              controller: points,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(labelText: 'Points'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final p = double.tryParse(points.text.replaceAll(',', '.')) ?? 0;
+    setState(() {
+      if (c == null) {
+        _rubric.add(
+          RubricCriterion(
+            id: 'c${DateTime.now().microsecondsSinceEpoch}',
+            label: label.text.trim(),
+            points: p,
+          ),
+        );
+      } else {
+        c.label = label.text.trim();
+        c.points = p;
+      }
+    });
+  }
+
+  Widget _paperSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Partie rédigée sur papier (étude de fonction)'),
+          subtitle: const Text(
+            'Après l\'épreuve, l\'élève photographie sa copie. '
+            'Vous la corrigez avec la grille ci-dessous.',
+          ),
+          value: _paper,
+          onChanged: (v) => setState(() => _paper = v),
+        ),
+        if (_paper) ...[
+          for (final c in _rubric)
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.only(left: 16),
+              title: Text(c.label),
+              subtitle: Text('${formatPoints(c.points)} pt'),
+              onTap: () => _editCriterion(c),
+              trailing: IconButton(
+                tooltip: 'Retirer',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _rubric.remove(c)),
+              ),
+            ),
+          Row(
+            children: [
+              TextButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Ajouter un critère'),
+                onPressed: () => _editCriterion(),
+              ),
+              const Spacer(),
+              Text(
+                'Total papier : ${formatPoints(_paperTotal)} pt',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
   }
 
   @override
@@ -349,6 +467,7 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                         ),
                       ],
                     ),
+                    _paperSection(context),
                     const SizedBox(height: 24),
                     Text(
                       'Exercices (${_selected.length} choisis)',

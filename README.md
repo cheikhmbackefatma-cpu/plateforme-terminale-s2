@@ -17,7 +17,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 | 2 | Banque d'exercices, LaTeX, figures, QCM générés par IA avec relecture, entraînement libre | ✅ fait |
 | 3 | Évaluations hors ligne : clé d'accès, paquet chiffré, chrono, synchronisation, notation serveur | ✅ fait |
 | 4 | Protections : mode avion, verrouillage d'écran, incidents | ✅ fait (à essayer sur de vrais appareils) |
-| 5 | Études de fonction : photos de copie vers PDF, correction par grille | à venir |
+| 5 | Études de fonction : photos de copie vers PDF, correction par grille | ✅ |
 | 6 | Grille de suivi, courbe de l'élève, tableau de bord | à venir |
 
 ## Mise en route (une seule fois)
@@ -115,6 +115,27 @@ Le sujet reste masqué tant que l'écran n'est pas verrouillé (Android, iPhone)
 Aucune application ne peut couper elle-même le réseau : l'app vérifie et signale.
 Le code natif (`android/.../MainActivity.kt`, `ios/Runner/AppDelegate.swift`) doit être
 essayé sur de vrais téléphones avant le pilote.
+
+## Études de fonction (partie rédigée sur papier)
+1. Dans l'évaluation, le prof active **Partie rédigée sur papier** et ajuste la grille
+   (par défaut : limites, dérivée, signe, tableau de variations, rédaction, 2 points chacun).
+2. L'élève répond aux questions automatiques dans l'app, rédige le raisonnement sur
+   papier, puis, juste après avoir rendu sa copie, **photographie ses pages** : recadrage
+   automatique par le scanner du téléphone, niveaux de gris et contraste renforcé, puis
+   un seul PDF A4 léger (≈ 150 Ko par page). Les photos se prennent hors ligne ; le PDF
+   part avec la synchronisation.
+3. Le prof ouvre **Copies reçues** : chaque copie indique « copie papier à corriger »,
+   « non reçue » ou « corrigée », et le délai entre la remise et les photos (signalé
+   au-delà de 30 min).
+4. Page de correction : PDF à gauche, grille à droite (curseurs au quart de point),
+   remarques par page, commentaire général. La note sur 20 combine la partie automatique
+   et la partie papier (calculée par le serveur).
+5. Après la fermeture, l'élève voit dans son corrigé le détail de la grille, les remarques
+   et le commentaire.
+
+Les copies sont dans le stockage `copies`, chaque élève ne peut déposer que dans son
+propre dossier, et seul le prof peut les lire toutes. pdf.js (lecture des PDF sur le web)
+est livré avec l'app dans `app/web/pdfjs/` (licence Apache 2.0), sans CDN.
 
 ## Tests
 ```bash

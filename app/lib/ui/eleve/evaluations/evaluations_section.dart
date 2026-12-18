@@ -7,6 +7,7 @@ import '../../../data/sync_service.dart';
 import '../../../domain/attempt.dart';
 import '../../../domain/evaluation_package.dart';
 import '../../widgets/common.dart';
+import 'paper_capture_page.dart';
 
 String formatDate(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
@@ -60,10 +61,16 @@ class SyncBanner extends StatelessWidget {
 
 /// Liste des évaluations de l'élève : à faire, en cours, terminées.
 class EvaluationsSection extends StatefulWidget {
-  const EvaluationsSection({super.key, required this.repo, required this.sync});
+  const EvaluationsSection({
+    super.key,
+    required this.repo,
+    required this.sync,
+    this.studentName = '',
+  });
 
   final EvaluationRepository repo;
   final SyncService sync;
+  final String studentName;
 
   @override
   State<EvaluationsSection> createState() => EvaluationsSectionState();
@@ -276,11 +283,40 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
 
     String status;
     Widget? action;
+    final paperMissing =
+        e.hasPaper &&
+        local != null &&
+        local.status != AttemptStatus.enCours &&
+        local.paperPages == null;
     if (finished) {
+      final auto = it.server?.autoScore ?? local?.autoScore;
+      final autoTotal = it.server?.autoTotal ?? local?.autoTotal;
       status = note != null
           ? 'Terminée · note ${note.toStringAsFixed(2)} / 20'
+          : e.hasPaper && auto != null
+          ? 'Partie automatique : $auto / $autoTotal · copie papier en correction'
           : 'Terminée · copie en attente d\'envoi';
-      if (it.server != null && e.isClosed(now)) {
+      if (paperMissing) {
+        status = '$status · photos de la copie manquantes';
+        action = FilledButton.tonal(
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<bool>(
+                builder: (_) => PaperCapturePage(
+                  repo: widget.repo,
+                  attempt: local,
+                  title: e.title,
+                  studentName: widget.studentName,
+                ),
+              ),
+            );
+            widget.sync.syncNow();
+            reload();
+          },
+          child: const Text('Photographier'),
+        );
+      }
+      if (action == null && it.server != null && e.isClosed(now)) {
         action = TextButton(
           onPressed: () => context.push('/eleve/corrige/${it.server!.id}'),
           child: const Text('Corrigé'),
