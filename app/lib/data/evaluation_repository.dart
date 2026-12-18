@@ -1,0 +1,377 @@
+import 'dart:convert';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../domain/attempt.dart';
+import '../domain/evaluation_package.dart';
+import '../domain/exercise.dart';
+import 'exercise_repository.dart';
+import 'local/local_store.dart';
+
+class EvaluationInfo {
+  const EvaluationInfo({
+    required this.id,
+    required this.classId,
+    required this.title,
+    required this.kind,
+    required this.durationMinutes,
+    required this.opensAt,
+    required this.closesAt,
+    required this.shuffle,
+    required this.maxAttempts,
+    required this.networkRule,
+    this.packageSize,
+    this.publishedAt,
+  });
+
+  final String id;
+  final String classId;
+  final String title;
+  final String kind;
+  final int durationMinutes;
+  final DateTime opensAt;
+  final DateTime closesAt;
+  final bool shuffle;
+  final int maxAttempts;
+  final String networkRule;
+  final int? packageSize;
+  final DateTime? publishedAt;
+
+  bool get published => publishedAt != null;
+  bool isOpen(DateTime now) => now.isAfter(opensAt) && now.isBefore(closesAt);
+  bool isClosed(DateTime now) => now.isAfter(closesAt);
+
+  static const columns =
+      'id, class_id, title, kind, duration_minutes, opens_at, closes_at, '
+      'shuffle, max_attempts, network_rule, package_size, published_at';
+
+  factory EvaluationInfo.fromJson(Map<String, dynamic> j) => EvaluationInfo(
+    id: j['id'] as String,
+    classId: j['class_id'] as String,
+    title: j['title'] as String,
+    kind: j['kind'] as String? ?? 'evaluation',
+    durationMinutes: j['duration_minutes'] as int,
+    opensAt: DateTime.parse(j['opens_at'] as String).toLocal(),
+    closesAt: DateTime.parse(j['closes_at'] as String).toLocal(),
+    shuffle: j['shuffle'] as bool? ?? true,
+    maxAttempts: j['max_attempts'] as int? ?? 1,
+    networkRule: j['network_rule'] as String? ?? 'soumettre',
+    packageSize: j['package_size'] as int?,
+    publishedAt: j['published_at'] == null
+        ? null
+        : DateTime.parse(j['published_at'] as String).toLocal(),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'class_id': classId,
+    'title': title,
+    'kind': kind,
+    'duration_minutes': durationMinutes,
+    'opens_at': opensAt.toUtc().toIso8601String(),
+    'closes_at': closesAt.toUtc().toIso8601String(),
+    'shuffle': shuffle,
+    'max_attempts': maxAttempts,
+    'network_rule': networkRule,
+    'package_size': packageSize,
+    'published_at': publishedAt?.toUtc().toIso8601String(),
+  };
+}
+
+/// Copie reçue par le serveur, vue par le prof ou l'élève.
+class AttemptRow {
+  const AttemptRow({
+    required this.id,
+    required this.evaluationId,
+    required this.studentId,
+    required this.studentName,
+    required this.submittedAt,
+    required this.note20,
+    required this.late,
+    required this.submitReason,
+    required this.incidents,
+    required this.elapsedSeconds,
+  });
+
+  final String id;
+  final String evaluationId;
+  final String studentId;
+  final String studentName;
+  final DateTime submittedAt;
+  final double? note20;
+  final bool late;
+  final String submitReason;
+  final List<Incident> incidents;
+  final int elapsedSeconds;
+
+  factory AttemptRow.fromJson(Map<String, dynamic> j) => AttemptRow(
+    id: j['id'] as String,
+    evaluationId: j['evaluation_id'] as String,
+    studentId: j['student_id'] as String,
+    studentName: (j['profiles'] as Map?)?['full_name'] as String? ?? '',
+    submittedAt: DateTime.parse(j['submitted_at'] as String).toLocal(),
+    note20: (j['note20'] as num?)?.toDouble(),
+    late: j['late'] as bool? ?? false,
+    submitReason: j['submit_reason'] as String? ?? 'eleve',
+    incidents: [
+      for (final i in j['incidents'] as List? ?? [])
+        Incident.fromJson(i as Map<String, dynamic>),
+    ],
+    elapsedSeconds: j['elapsed_seconds'] as int? ?? 0,
+  );
+}
+
+/// Ligne du corrigé d'une copie.
+class CorrectionRow {
+  CorrectionRow(this.question, this.response, this.correct);
+
+  final Question question;
+  final Object? response;
+  final bool correct;
+}
+
+class EvaluationRepository {
+  EvaluationRepository(this._client, this._store, this._exercises);
+
+  final SupabaseClient _client;
+  final LocalStore _store;
+  final ExerciseRepository _exercises;
+
+  LocalStore get store => _store;
+
+  // ------------------------------------------------------------------ prof
+  Future<List<EvaluationInfo>> listAll() async {
+    final rows = await _client
+        .from('evaluations')
+        .select(EvaluationInfo.columns)
+        .order('opens_at', ascending: false);
+    return rows.map(EvaluationInfo.fromJson).toList();
+  }
+
+  Future<EvaluationInfo> get(String id) async => EvaluationInfo.fromJson(
+    await _client
+        .from('evaluations')
+        .select(EvaluationInfo.columns)
+        .eq('id', id)
+        .single(),
+  );
+
+  Future<String?> accessCode(String id) async => await _client.rpc(
+    'evaluation_access_code',
+    params: {'p_evaluation_id': id},
+  ) as String?;
+
+  /// Questions déjà choisies pour une évaluation (identifiants d'exercices).
+  Future<List<String>> exerciseIds(String evaluationId) async {
+    final rows = await _client
+        .from('evaluation_questions')
+        .select('exercise_id, position')
+        .eq('evaluation_id', evaluationId)
+        .order('position');
+    final ids = <String>[];
+    for (final r in rows) {
+      final id = r['exercise_id'] as String;
+      if (!ids.contains(id)) ids.add(id);
+    }
+    return ids;
+  }
+
+  Future<String> save({
+    String? id,
+    required String classId,
+    required String title,
+    required String kind,
+    required int durationMinutes,
+    required DateTime opensAt,
+    required DateTime closesAt,
+    required bool shuffle,
+    required String networkRule,
+    required String accessCode,
+  }) async {
+    final data = {
+      'class_id': classId,
+      'title': title.trim(),
+      'kind': kind,
+      'duration_minutes': durationMinutes,
+      'opens_at': opensAt.toUtc().toIso8601String(),
+      'closes_at': closesAt.toUtc().toIso8601String(),
+      'shuffle': shuffle,
+      'network_rule': networkRule,
+      'access_code': normalizeAccessCode(accessCode),
+    };
+    if (id == null) {
+      final row = await _client
+          .from('evaluations')
+          .insert(data)
+          .select('id')
+          .single();
+      return row['id'] as String;
+    }
+    await _client.from('evaluations').update(data).eq('id', id);
+    return id;
+  }
+
+  /// Construit le paquet (énoncés + images, sans corrigés), le chiffre avec la
+  /// clé d'accès et le publie avec la liste des questions.
+  Future<int> publish(
+    EvaluationInfo e,
+    List<String> exerciseIds,
+    String accessCode,
+  ) async {
+    final exercises = [for (final id in exerciseIds) await _exercises.load(id)];
+    final images = <String, String>{};
+    for (final ex in exercises) {
+      for (final path in [
+        ...ex.images,
+        for (final q in ex.questions)
+          for (final c in q.choices) ?c.image,
+      ]) {
+        images[path] = base64Encode(await _exercises.image(path));
+      }
+    }
+    final package = EvaluationPackage(
+      evaluationId: e.id,
+      title: e.title,
+      durationMinutes: e.durationMinutes,
+      closesAt: e.closesAt,
+      shuffle: e.shuffle,
+      networkRule: e.networkRule,
+      exercises: exercises,
+      images: images,
+    );
+    final envelope = await encryptPackage(package, accessCode);
+    await _client.rpc(
+      'publish_evaluation',
+      params: {
+        'p_evaluation_id': e.id,
+        'p_questions': [
+          for (final ex in exercises)
+            for (final q in ex.questions)
+              {'question_id': q.id, 'exercise_id': ex.id, 'points': q.points},
+        ],
+        'p_package': envelope,
+      },
+    );
+    return envelope.length;
+  }
+
+  Future<void> delete(String id) =>
+      _client.from('evaluations').delete().eq('id', id);
+
+  Future<List<AttemptRow>> attempts({String? evaluationId}) async {
+    var q = _client
+        .from('attempts')
+        .select(
+          'id, evaluation_id, student_id, submitted_at, note20, late, '
+          'submit_reason, incidents, elapsed_seconds, profiles(full_name)',
+        );
+    if (evaluationId != null) q = q.eq('evaluation_id', evaluationId);
+    final rows = await q.order('submitted_at');
+    return rows.map(AttemptRow.fromJson).toList();
+  }
+
+  Future<List<CorrectionRow>> correction(String attemptId) async {
+    final rows = await _client.rpc(
+      'attempt_correction',
+      params: {'p_attempt_id': attemptId},
+    ) as List;
+    return [
+      for (final r in rows.cast<Map<String, dynamic>>())
+        CorrectionRow(
+          Question.fromJson({
+            'id': r['question_id'],
+            'type': r['type'],
+            'prompt': r['prompt'],
+            'choices': r['choices'],
+            'points': r['points'],
+            'question_keys': {
+              'answer': r['answer'],
+              'explanation': r['explanation'],
+            },
+          }),
+          decodeResponses({'r': r['response']})['r'],
+          r['correct'] as bool,
+        ),
+    ];
+  }
+
+  // ----------------------------------------------------------------- élève
+  static const _listKey = 'evals_list';
+  static String _pkgKey(String id) => 'pkg_$id';
+  static String attemptKey(String id) => 'attempt_$id';
+
+  /// Liste des évaluations : depuis le serveur si possible, sinon la dernière
+  /// liste enregistrée sur l'appareil.
+  Future<(List<EvaluationInfo>, bool fromCache)> studentList() async {
+    try {
+      final rows = await _client
+          .from('student_evaluations')
+          .select()
+          .order('opens_at');
+      await _store.write(_listKey, jsonEncode(rows));
+      return (rows.map(EvaluationInfo.fromJson).toList(), false);
+    } catch (_) {
+      final cached = await _store.read(_listKey);
+      if (cached == null) rethrow;
+      return (
+        (jsonDecode(cached) as List)
+            .map((r) => EvaluationInfo.fromJson(r as Map<String, dynamic>))
+            .toList(),
+        true,
+      );
+    }
+  }
+
+  Future<bool> isDownloaded(String id) async =>
+      await _store.read(_pkgKey(id)) != null;
+
+  Future<void> download(String id) async {
+    final row = await _client
+        .from('evaluations')
+        .select('package')
+        .eq('id', id)
+        .single();
+    final pkg = row['package'] as String?;
+    if (pkg == null) throw Exception('Évaluation pas encore publiée');
+    await _store.write(_pkgKey(id), pkg);
+  }
+
+  Future<void> removeDownload(String id) => _store.delete(_pkgKey(id));
+
+  Future<int> downloadsSize() => _store.size('pkg_');
+
+  /// Ouvre le paquet avec la clé d'accès, sur l'appareil.
+  Future<EvaluationPackage> open(String id, String accessCode) async {
+    final env = await _store.read(_pkgKey(id));
+    if (env == null) throw Exception('Évaluation non téléchargée');
+    return decryptPackage(env, accessCode);
+  }
+
+  Future<List<LocalAttempt>> localAttempts() async => [
+    for (final k in await _store.keys('attempt_'))
+      LocalAttempt.fromJson(
+        jsonDecode((await _store.read(k))!) as Map<String, dynamic>,
+      ),
+  ];
+
+  Future<void> saveLocal(LocalAttempt a) =>
+      _store.write(attemptKey(a.id), jsonEncode(a.toJson()));
+
+  /// Notes déjà reçues par le serveur pour l'élève connecté.
+  Future<List<AttemptRow>> myServerAttempts() => attempts();
+
+  Future<void> submit(LocalAttempt a) async {
+    final rows = await _client.rpc(
+      'submit_attempt',
+      params: {'p': a.toSubmission()},
+    ) as List;
+    final r = rows.first as Map<String, dynamic>;
+    a
+      ..status = AttemptStatus.envoyee
+      ..note20 = (r['note20'] as num?)?.toDouble()
+      ..autoScore = (r['auto_score'] as num?)?.toDouble()
+      ..autoTotal = (r['auto_total'] as num?)?.toDouble()
+      ..syncError = null;
+    await saveLocal(a);
+  }
+}

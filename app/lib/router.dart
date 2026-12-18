@@ -1,18 +1,24 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'data/class_repository.dart';
-import 'data/exercise_repository.dart';
-import 'domain/exercise.dart';
 import 'data/session.dart';
+import 'domain/attempt.dart';
+import 'domain/evaluation_package.dart';
+import 'domain/exercise.dart';
+import 'services.dart';
 import 'ui/auth/login_page.dart';
 import 'ui/auth/password_pages.dart';
 import 'ui/eleve/eleve_home_page.dart';
 import 'ui/eleve/entrainement/practice_pages.dart';
+import 'ui/eleve/evaluations/correction_page.dart';
+import 'ui/eleve/evaluations/exam_page.dart';
+import 'ui/prof/class_detail_page.dart';
+import 'ui/prof/evaluations/attempts_page.dart';
+import 'ui/prof/evaluations/evaluation_editor_page.dart';
+import 'ui/prof/evaluations/evaluations_page.dart';
 import 'ui/prof/exercices/ai_import_page.dart';
 import 'ui/prof/exercices/exercise_bank_page.dart';
 import 'ui/prof/exercices/exercise_editor_page.dart';
-import 'ui/prof/class_detail_page.dart';
 import 'ui/prof/prof_home_page.dart';
 import 'ui/prof/students_page.dart';
 
@@ -40,11 +46,11 @@ String? redirectFor({
   return allowed ? null : home;
 }
 
-GoRouter buildRouter(
-  AppSession session,
-  ClassRepository classes,
-  ExerciseRepository exercises,
-) {
+typedef ExamArgs = ({EvaluationPackage package, LocalAttempt attempt});
+typedef DraftArgs = ({Exercise exercise, List<String> warnings});
+
+GoRouter buildRouter(AppServices s) {
+  final session = s.session;
   return GoRouter(
     initialLocation: '/chargement',
     refreshListenable: session,
@@ -74,42 +80,58 @@ GoRouter buildRouter(
       ),
       GoRoute(
         path: '/eleve',
-        builder: (_, _) => EleveHomePage(session: session, classes: classes),
+        builder: (_, _) => EleveHomePage(services: s),
         routes: [
           GoRoute(
             path: 'entrainement',
-            builder: (_, _) => PracticeHomePage(repo: exercises),
+            builder: (_, _) => PracticeHomePage(repo: s.exercises),
           ),
           GoRoute(
             path: 'exercice/:id',
             builder: (_, state) => PracticeExercisePage(
-              repo: exercises,
+              repo: s.exercises,
               exerciseId: state.pathParameters['id']!,
+            ),
+          ),
+          GoRoute(
+            path: 'epreuve',
+            builder: (_, state) {
+              final args = state.extra as ExamArgs;
+              return ExamPage(
+                repo: s.evaluations,
+                package: args.package,
+                attempt: args.attempt,
+              );
+            },
+          ),
+          GoRoute(
+            path: 'corrige/:id',
+            builder: (_, state) => CorrectionPage(
+              repo: s.evaluations,
+              attemptId: state.pathParameters['id']!,
             ),
           ),
         ],
       ),
       GoRoute(
         path: '/prof',
-        builder: (_, _) => ProfHomePage(session: session, classes: classes),
+        builder: (_, _) => ProfHomePage(session: session, classes: s.classes),
         routes: [
           GoRoute(
             path: 'exercices',
-            builder: (_, _) => ExerciseBankPage(repo: exercises),
+            builder: (_, _) => ExerciseBankPage(repo: s.exercises),
             routes: [
               GoRoute(
                 path: 'import',
-                builder: (_, _) => AiImportPage(repo: exercises),
+                builder: (_, _) => AiImportPage(repo: s.exercises),
               ),
               GoRoute(
                 path: ':id',
                 builder: (_, state) {
                   final id = state.pathParameters['id']!;
-                  final extra =
-                      state.extra
-                          as ({Exercise exercise, List<String> warnings})?;
+                  final extra = state.extra as DraftArgs?;
                   return ExerciseEditorPage(
-                    repo: exercises,
+                    repo: s.exercises,
                     exerciseId: id == 'nouveau' ? null : id,
                     draft: extra?.exercise,
                     warnings: extra?.warnings ?? const [],
@@ -119,14 +141,49 @@ GoRouter buildRouter(
             ],
           ),
           GoRoute(
+            path: 'evaluations',
+            builder: (_, _) => EvaluationsPage(repo: s.evaluations),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (_, state) {
+                  final id = state.pathParameters['id']!;
+                  return EvaluationEditorPage(
+                    repo: s.evaluations,
+                    exercises: s.exercises,
+                    classes: s.classes,
+                    evaluationId: id == 'nouveau' ? null : id,
+                  );
+                },
+                routes: [
+                  GoRoute(
+                    path: 'copies',
+                    builder: (_, state) => AttemptsPage(
+                      repo: s.evaluations,
+                      evaluationId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'copie/:id',
+            builder: (_, state) => CorrectionPage(
+              repo: s.evaluations,
+              attemptId: state.pathParameters['id']!,
+              title: 'Copie',
+            ),
+          ),
+          GoRoute(
             path: 'eleves',
-            builder: (_, _) => StudentsPage(classes: classes),
+            builder: (_, _) => StudentsPage(classes: s.classes),
           ),
           GoRoute(
             path: 'classe/:id',
             builder: (_, state) => ClassDetailPage(
               classId: state.pathParameters['id']!,
-              classes: classes,
+              classes: s.classes,
             ),
           ),
         ],

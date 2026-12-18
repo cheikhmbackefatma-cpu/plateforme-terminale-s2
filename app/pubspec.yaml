@@ -40,6 +40,10 @@ dependencies:
   flutter_math_fork: ^0.7.4
   image_picker: ^1.2.4
   url_launcher: ^6.3.3
+  cryptography: ^2.9.0
+  connectivity_plus: ^7.3.2
+  path_provider: ^2.1.7
+  uuid: ^4.7.0
 
 dev_dependencies:
   flutter_test:

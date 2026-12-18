@@ -17,6 +17,7 @@ class QuestionInput extends StatelessWidget {
     required this.imageLoader,
     this.enabled = true,
     this.showCorrection = false,
+    this.allowMultiple,
   });
 
   final Question question;
@@ -28,6 +29,10 @@ class QuestionInput extends StatelessWidget {
   /// Colore les bonnes propositions (après vérification).
   final bool showCorrection;
 
+  /// En évaluation, la bonne réponse est inconnue de l'appareil : on autorise
+  /// toujours plusieurs cases (ce qui ne révèle rien).
+  final bool? allowMultiple;
+
   @override
   Widget build(BuildContext context) {
     final q = question;
@@ -35,11 +40,11 @@ class QuestionInput extends StatelessWidget {
       case QuestionType.qcm:
       case QuestionType.choixImage:
         final selected = (response as Set<String>?) ?? <String>{};
-        final multiple = q.answer.choices.length > 1;
+        final multiple = allowMultiple ?? q.answer.choices.length > 1;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (multiple && !showCorrection)
+            if (allowMultiple == null && multiple && !showCorrection)
               const Text('Plusieurs réponses possibles'),
             for (final c in q.choices)
               Card(

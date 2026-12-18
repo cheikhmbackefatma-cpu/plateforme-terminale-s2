@@ -1,33 +1,33 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/class_repository.dart';
 import '../../data/models.dart';
-import '../../data/session.dart';
+import '../../services.dart';
+import 'evaluations/evaluations_section.dart';
 import 'entrainement/practice_pages.dart';
 
 /// Espace personnel de l'élève. Les évaluations arrivent à l'étape 3.
 class EleveHomePage extends StatefulWidget {
-  const EleveHomePage({
-    super.key,
-    required this.session,
-    required this.classes,
-  });
+  const EleveHomePage({super.key, required this.services});
 
-  final AppSession session;
-  final ClassRepository classes;
+  final AppServices services;
 
   @override
   State<EleveHomePage> createState() => _EleveHomePageState();
 }
 
 class _EleveHomePageState extends State<EleveHomePage> {
-  late Future<List<SchoolClass>> _future = widget.classes.myClasses();
+  late Future<List<SchoolClass>> _future = widget.services.classes.myClasses();
+  final _evals = GlobalKey<EvaluationsSectionState>();
 
-  void _reload() => setState(() => _future = widget.classes.myClasses());
+  void _reload() {
+    setState(() => _future = widget.services.classes.myClasses());
+    _evals.currentState?.reload();
+    widget.services.sync.syncNow();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final profile = widget.session.profile!;
+    final profile = widget.services.session.profile!;
     return Scaffold(
       appBar: AppBar(
         title: Text('Bonjour ${profile.fullName.split(' ').first}'),
@@ -35,7 +35,7 @@ class _EleveHomePageState extends State<EleveHomePage> {
           IconButton(
             tooltip: 'Se déconnecter',
             icon: const Icon(Icons.logout),
-            onPressed: widget.session.auth.signOut,
+            onPressed: widget.services.session.auth.signOut,
           ),
         ],
       ),
@@ -95,14 +95,11 @@ class _EleveHomePageState extends State<EleveHomePage> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                const Card(
-                  child: ListTile(
-                    leading: Icon(Icons.assignment_outlined),
-                    title: Text('Aucune évaluation pour le moment'),
-                    subtitle: Text(
-                      'Les évaluations assignées par votre professeur apparaîtront ici.',
-                    ),
-                  ),
+                SyncBanner(sync: widget.services.sync),
+                EvaluationsSection(
+                  key: _evals,
+                  repo: widget.services.evaluations,
+                  sync: widget.services.sync,
                 ),
               ],
             );

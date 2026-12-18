@@ -42,7 +42,7 @@ void main() {
         chapters: await repo.chapters(),
         defaultChapterId: 4,
       );
-        await tester.pumpWidget(
+      await tester.pumpWidget(
         MaterialApp(
           home: ExerciseEditorPage(repo: repo, draft: r.exercise),
         ),
@@ -66,8 +66,8 @@ void main() {
       expect(repo.saved.single['status'], 'publie');
       expect(repo.saved.single['source'], 'ia');
       expect(repo.saved.single['questions'][0]['answer'], {'value': true});
-    expect(find.text('Exercice publié'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5)); // fin du message
+      expect(find.text('Exercice publié'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5)); // fin du message
     },
   );
 }

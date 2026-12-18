@@ -15,7 +15,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 |---|---|---|
 | 1 | Socle : connexion (e-mail ou téléphone), rôles, classes, comptes élèves créés par le prof | ✅ fait |
 | 2 | Banque d'exercices, LaTeX, figures, QCM générés par IA avec relecture, entraînement libre | ✅ fait |
-| 3 | Évaluations hors ligne : clé d'accès, paquet chiffré, chrono, synchronisation, notation serveur | à venir |
+| 3 | Évaluations hors ligne : clé d'accès, paquet chiffré, chrono, synchronisation, notation serveur | ✅ fait |
 | 4 | Protections : mode avion, verrouillage d'écran, incidents | à venir |
 | 5 | Études de fonction : photos de copie vers PDF, correction par grille | à venir |
 | 6 | Grille de suivi, courbe de l'élève, tableau de bord | à venir |
@@ -81,6 +81,22 @@ La clé *publishable* est publique par conception : la sécurité repose sur les
 
 Un exercice « disponible en entraînement libre » est visible des élèves avec ses corrigés.
 Sinon il est réservé aux évaluations notées et ses corrigés restent sur le serveur.
+
+## Évaluations hors ligne
+1. Le prof compose l'évaluation (classe, dates, durée, exercices, clé d'accès) et la
+   publie. Son app chiffre les sujets avec la clé d'accès (AES-256-GCM) : le paquet ne
+   contient **aucune bonne réponse**.
+2. L'élève télécharge l'évaluation quand il a du réseau (quelques Ko).
+3. Le jour J, hors ligne, il tape la clé donnée en classe : elle déchiffre le sujet sur
+   le téléphone. Chrono visible, réponses enregistrées à chaque clic, copie rendue
+   automatiquement à la fin du temps. Le chrono continue si l'app est fermée.
+4. Au retour du réseau, la copie part toute seule. Le serveur la note avec les corrigés
+   (qui ne quittent jamais le serveur) et renvoie la note sur 20. Un renvoi ne crée
+   jamais de doublon.
+5. Le corrigé détaillé devient visible pour l'élève après la date de fermeture.
+
+Stockage sur l'appareil : un fichier JSON par paquet et par copie, écrit de façon
+atomique (plus simple que SQLite pour ce volume, et aussi sûr contre les coupures).
 
 ## Tests
 ```bash

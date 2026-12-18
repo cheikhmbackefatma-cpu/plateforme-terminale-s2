@@ -4,9 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config.dart';
 import 'data/auth_repository.dart';
 import 'data/class_repository.dart';
+import 'data/evaluation_repository.dart';
 import 'data/exercise_repository.dart';
+import 'data/local/local_store.dart';
 import 'data/session.dart';
+import 'data/sync_service.dart';
 import 'router.dart';
+import 'services.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -20,39 +24,37 @@ Future<void> main() async {
     publishableKey: AppConfig.supabaseKey,
   );
   final client = Supabase.instance.client;
+  final store = await LocalStore.open();
+  final exercises = ExerciseRepository(client);
+  final evaluations = EvaluationRepository(client, store, exercises);
   final session = AppSession(AuthRepository(client));
+  final sync = SyncService(evaluations);
   await session.refresh();
+  sync.start();
   runApp(
     PlateformeApp(
-      session: session,
-      classes: ClassRepository(client),
-      exercises: ExerciseRepository(client),
+      services: AppServices(
+        session: session,
+        classes: ClassRepository(client),
+        exercises: exercises,
+        evaluations: evaluations,
+        sync: sync,
+      ),
     ),
   );
 }
 
 class PlateformeApp extends StatefulWidget {
-  const PlateformeApp({
-    super.key,
-    required this.session,
-    required this.classes,
-    required this.exercises,
-  });
+  const PlateformeApp({super.key, required this.services});
 
-  final AppSession session;
-  final ClassRepository classes;
-  final ExerciseRepository exercises;
+  final AppServices services;
 
   @override
   State<PlateformeApp> createState() => _PlateformeAppState();
 }
 
 class _PlateformeAppState extends State<PlateformeApp> {
-  late final _router = buildRouter(
-    widget.session,
-    widget.classes,
-    widget.exercises,
-  );
+  late final _router = buildRouter(widget.services);
 
   @override
   Widget build(BuildContext context) {
