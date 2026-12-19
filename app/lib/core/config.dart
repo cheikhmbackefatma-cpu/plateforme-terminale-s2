@@ -13,6 +13,21 @@ class AppConfig {
     defaultValue: 'tel.plateforme-s2.invalid',
   );
 
+  /// Notifications (Firebase Cloud Messaging) : valeurs publiques du projet Firebase,
+  /// facultatives. Sans elles, l'app fonctionne sans notifications.
+  static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  static const firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
+  static const firebaseSenderId = String.fromEnvironment('FIREBASE_SENDER_ID');
+  static const firebaseProjectId = String.fromEnvironment(
+    'FIREBASE_PROJECT_ID',
+  );
+
+  static bool get firebaseConfigured =>
+      firebaseApiKey.isNotEmpty &&
+      firebaseAppId.isNotEmpty &&
+      firebaseSenderId.isNotEmpty &&
+      firebaseProjectId.isNotEmpty;
+
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
 }

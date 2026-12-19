@@ -13,6 +13,11 @@ env:
   FLUTTER_VERSION: "3.50.3"
   SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://dqzgwlelsiylobmsgapn.supabase.co' }}
   SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_p-tmd29p2B_W6WTwIdQk5w_psGcTzDM' }}
+  # Notifications (Firebase) : valeurs publiques de l'app Android ; vides = sans notifications.
+  FIREBASE_API_KEY: ""
+  FIREBASE_APP_ID: ""
+  FIREBASE_SENDER_ID: ""
+  FIREBASE_PROJECT_ID: ""
 
 jobs:
   android:
@@ -32,6 +37,10 @@ jobs:
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
+          --dart-define=FIREBASE_API_KEY=${{ env.FIREBASE_API_KEY }}
+          --dart-define=FIREBASE_APP_ID=${{ env.FIREBASE_APP_ID }}
+          --dart-define=FIREBASE_SENDER_ID=${{ env.FIREBASE_SENDER_ID }}
+          --dart-define=FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }}
       - uses: actions/upload-artifact@v4
         with:
           name: plateforme-s2-android

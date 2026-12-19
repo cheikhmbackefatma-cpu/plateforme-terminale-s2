@@ -319,6 +319,20 @@ class EvaluationRepository {
     return envelope.length;
   }
 
+  /// Prévient les élèves de la classe (notification « Nouveau devoir »).
+  /// Renvoie false si les notifications ne sont pas installées sur le serveur.
+  Future<bool> notifyStudents(String evaluationId) async {
+    try {
+      final res = await _client.functions.invoke(
+        'notify-class',
+        body: {'evaluation_id': evaluationId},
+      );
+      return res.status == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> delete(String id) =>
       _client.from('evaluations').delete().eq('id', id);
 

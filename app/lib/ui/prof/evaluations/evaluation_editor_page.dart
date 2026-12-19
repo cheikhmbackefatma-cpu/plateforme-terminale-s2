@@ -149,8 +149,11 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
       );
       if (publish) {
         final info = await widget.repo.get(_id!);
+        final firstPublish = !_published;
         final size = await widget.repo.publish(info, _selected, _code.text);
         _published = true;
+        final notified =
+            firstPublish && await widget.repo.notifyStudents(info.id);
         if (mounted) {
           await showDialog<void>(
             context: context,
@@ -165,6 +168,13 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                     '(${(size / 1024).ceil()} Ko). Donnez-leur la clé d\'accès '
                     'le jour de l\'épreuve, en classe :',
                   ),
+                  if (notified)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        '🔔 Les élèves de la classe ont reçu une notification.',
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   SelectableText(
                     normalizeAccessCode(_code.text),

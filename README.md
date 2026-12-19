@@ -153,6 +153,18 @@ est livré avec l'app dans `app/web/pdfjs/` (licence Apache 2.0), sans CDN.
   qu'après la fermeture de l'évaluation.
 - Si un élève a plusieurs copies pour une évaluation, la dernière rendue compte.
 
+## Notifications « Nouveau devoir » (Firebase, gratuit)
+À la première publication d'une évaluation, l'app du prof appelle la fonction
+`notify-class`, qui envoie une notification à tous les élèves de la classe (Android ;
+iPhone plus tard, avec un compte Apple Developer). Chaque élève est abonné au sujet
+`classe_<id>` de ses classes dès qu'il se connecte.
+
+Mise en place : créer un projet Firebase, y ajouter l'app Android
+`sn.terminales2.plateforme_s2`, recopier ses valeurs publiques (apiKey, appId,
+messagingSenderId, projectId) dans `FIREBASE_*` du workflow, déployer la fonction
+`notify-class` et créer le secret Supabase `FIREBASE_SERVICE_ACCOUNT` (JSON du compte
+de service). Sans cette configuration, l'app marche normalement, sans notifications.
+
 ## Tests
 ```bash
 cd app && flutter analyze && flutter test      # app

@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Photo de la copie papier. -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- Notification « Nouveau devoir » (Android 13 et plus). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Plateforme S2"
         android:name="${applicationName}"

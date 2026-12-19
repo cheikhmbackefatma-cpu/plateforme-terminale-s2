@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -12,6 +14,7 @@ import 'data/local/local_store.dart';
 import 'data/session.dart';
 import 'data/sync_service.dart';
 import 'data/tracking_repository.dart';
+import 'platform/push.dart';
 import 'router.dart';
 import 'services.dart';
 import 'ui/theme.dart';
@@ -36,8 +39,10 @@ Future<void> main() async {
   final session = AppSession(AuthRepository(client));
   final sync = SyncService(evaluations);
   final classes = ClassRepository(client);
+  final push = PushService(session, classes, store);
   await session.refresh();
   sync.start();
+  unawaited(push.start());
   runApp(
     PlateformeApp(
       services: AppServices(
@@ -47,6 +52,7 @@ Future<void> main() async {
         evaluations: evaluations,
         sync: sync,
         tracking: TrackingRepository(client, evaluations, classes, exercises),
+        push: push,
       ),
     ),
   );

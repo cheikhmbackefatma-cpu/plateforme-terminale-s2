@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +21,26 @@ class EleveHomePage extends StatefulWidget {
 class _EleveHomePageState extends State<EleveHomePage> {
   late Future<List<SchoolClass>> _future = widget.services.classes.myClasses();
   final _evals = GlobalKey<EvaluationsSectionState>();
+
+  StreamSubscription<String>? _push;
+
+  @override
+  void initState() {
+    super.initState();
+    // Notification reçue app ouverte : on prévient et on met la liste à jour.
+    _push = widget.services.push?.incoming.listen((title) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(title)));
+      _reload();
+    });
+  }
+
+  @override
+  void dispose() {
+    _push?.cancel();
+    super.dispose();
+  }
 
   void _reload() {
     setState(() => _future = widget.services.classes.myClasses());
