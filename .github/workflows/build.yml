@@ -13,11 +13,12 @@ env:
   FLUTTER_VERSION: "3.50.3"
   SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://dqzgwlelsiylobmsgapn.supabase.co' }}
   SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_p-tmd29p2B_W6WTwIdQk5w_psGcTzDM' }}
-  # Notifications (Firebase) : valeurs publiques de l'app Android ; vides = sans notifications.
-  FIREBASE_API_KEY: ""
-  FIREBASE_APP_ID: ""
-  FIREBASE_SENDER_ID: ""
-  FIREBASE_PROJECT_ID: ""
+  # Notifications (Firebase, projet plateforme-s2) : valeurs PUBLIQUES de l'app Android,
+  # tirées de google-services.json ; vides = sans notifications.
+  FIREBASE_API_KEY: "AIzaSyCbvKtu-QHN5p6pZT8zL0jAWRwIMw2vkhU"
+  FIREBASE_APP_ID: "1:480935598139:android:493194bbfc540bc646a41e"
+  FIREBASE_SENDER_ID: "480935598139"
+  FIREBASE_PROJECT_ID: "plateforme-s2"
 
 jobs:
   android:
