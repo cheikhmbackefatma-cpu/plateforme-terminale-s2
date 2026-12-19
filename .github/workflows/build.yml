@@ -63,8 +63,9 @@ jobs:
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
 
   # Site web : espace du prof ET version élève pour iPhone (Safari, gratuite).
-  # Publié sur la branche « gh-pages », servie par GitHub Pages à l'adresse
-  # https://<compte>.github.io/<dépôt>/ (Réglages > Pages > branche gh-pages).
+  # Publié par GitHub Pages à l'adresse https://<compte>.github.io/<dépôt>/
+  # (Réglages > Pages > Source : « GitHub Actions »). Aussi copié sur la branche
+  # « gh-pages » pour qui préfère la source « Deploy from a branch ».
   web:
     runs-on: ubuntu-latest
     permissions:
@@ -97,6 +98,23 @@ jobs:
           git add -A
           git commit -q -m "Site ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: app/build/web }
+
+  pages:
+    needs: web
+    runs-on: ubuntu-latest
+    # Sans échec global si Pages n'est pas encore réglé sur « GitHub Actions ».
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
 
   windows:
     runs-on: windows-latest
