@@ -33,7 +33,11 @@ jobs:
         with: { flutter-version: "${{ env.FLUTTER_VERSION }}", cache: true }
       - run: flutter pub get
       - run: flutter test
-      - run: >
+      - name: Fabriquer l'APK
+        env:
+          # Mot de passe de la clé de signature fixe (app/android/app/signature-plateforme-s2.p12).
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: >
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
