@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models.dart';
+import '../../platform/lockdown.dart';
 import '../../services.dart';
 import 'evaluations/evaluations_section.dart';
+import 'evaluations/pre_exam_page.dart' show installInstructions;
 import 'entrainement/practice_pages.dart';
 
 /// Espace personnel de l'élève. Les évaluations arrivent à l'étape 3.
@@ -87,6 +89,15 @@ class _EleveHomePageState extends State<EleveHomePage> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (const Lockdown().mustInstallWebApp)
+                  Card(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    child: const ListTile(
+                      leading: Icon(Icons.add_to_home_screen),
+                      title: Text('Installez la plateforme sur votre iPhone'),
+                      subtitle: Text(installInstructions),
+                    ),
+                  ),
                 Text(
                   'Mes classes',
                   style: Theme.of(context).textTheme.titleMedium,

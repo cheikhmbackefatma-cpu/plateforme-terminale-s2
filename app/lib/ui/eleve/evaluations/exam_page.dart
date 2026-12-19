@@ -74,6 +74,14 @@ class _ExamPageState extends State<ExamPage> {
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    // Version web : copie marquée pour le prof (protections plus faibles).
+    if (widget.lockdown.isWeb && !a.incidents.any((i) => i.type == 'web')) {
+      a.incidents.add(Incident('web', now));
+    }
+    // Épreuve déjà commencée puis fermée (app ou page quittée) : signalé.
+    if (_elapsedAtOpen > 0) a.incidents.add(Incident('reprise', now));
+    widget.repo.saveLocal(a);
     _tick();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     _lock();
