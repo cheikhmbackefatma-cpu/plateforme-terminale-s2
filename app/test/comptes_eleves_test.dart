@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:plateforme_s2/data/models.dart';
 import 'package:plateforme_s2/core/import_eleves.dart';
 import 'package:plateforme_s2/ui/prof/credentials_sheet.dart';
+import 'package:plateforme_s2/ui/prof/student_dialogs.dart';
 
 void main() {
   group('Liste d\'élèves collée par le prof', () {
@@ -57,6 +60,72 @@ void main() {
         c.emailUri.toString(),
         startsWith('mailto:moussa.fall@gmail.com?subject='),
       );
+    });
+  });
+
+  group('Nouveaux mots de passe pour des élèves existants', () {
+    test('identifiant enregistré (221…) relu correctement', () {
+      const s = StudentRow(
+        id: 'u1',
+        fullName: 'Awa Ndiaye',
+        phone: '221771234567',
+      );
+      final c = Credentials(
+        fullName: s.fullName,
+        identifier: s.loginLabel,
+        password: 'abcd2345',
+      );
+      expect(c.displayIdentifier, '+221 77 123 45 67');
+      expect(
+        c.whatsappUri.toString(),
+        startsWith('https://wa.me/221771234567'),
+      );
+    });
+
+    test('liste complète à copier ou envoyer', () {
+      final text = credentialsListText(const [
+        Credentials(
+          fullName: 'Awa Ndiaye',
+          identifier: '771234567',
+          password: 'abcd2345',
+        ),
+        Credentials(
+          fullName: 'Moussa Fall',
+          identifier: 'moussa@gmail.com',
+          password: 'zzzz2345',
+        ),
+      ]);
+      expect(text, contains('Awa Ndiaye : +221 77 123 45 67 / abcd2345'));
+      expect(text, contains('Moussa Fall : moussa@gmail.com / zzzz2345'));
+    });
+
+    testWidgets('choix des élèves sans classe : tous cochés, décochables', (
+      tester,
+    ) async {
+      const students = [
+        StudentRow(id: 'a', fullName: 'Awa Ndiaye', phone: '221771234567'),
+        StudentRow(id: 'b', fullName: 'Moussa Fall', email: 'moussa@gmail.com'),
+      ];
+      List<StudentRow>? picked;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  picked = await askStudentsToAdd(context, students),
+              child: const Text('ouvrir'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('ouvrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remettre 2 élève(s)'), findsOneWidget);
+      await tester.tap(find.text('Moussa Fall'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remettre 1 élève(s)'));
+      await tester.pumpAndSettle();
+      expect(picked!.map((s) => s.id), ['a']);
     });
   });
 }
