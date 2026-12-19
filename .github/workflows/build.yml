@@ -79,6 +79,8 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
@@ -91,3 +93,19 @@ jobs:
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@v4
         with: { name: plateforme-s2-windows, path: app/build/windows/x64/runner/Release }
+      # Dernière version Windows aussi sur la branche « windows » (un seul commit,
+      # remplacé à chaque fois), en un fichier zip facile à récupérer.
+      - name: Publier le zip Windows sur la branche windows
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/win/Plateforme-S2"
+          cp -r build/windows/x64/runner/Release/. "$RUNNER_TEMP/win/Plateforme-S2/"
+          cd "$RUNNER_TEMP/win"
+          7z a -tzip -bd Plateforme-S2-Windows.zip Plateforme-S2 >/dev/null
+          rm -rf Plateforme-S2
+          git init -q -b windows
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add Plateforme-S2-Windows.zip
+          git commit -q -m "Windows ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" windows
