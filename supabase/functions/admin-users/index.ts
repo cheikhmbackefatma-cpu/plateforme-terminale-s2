@@ -47,17 +47,20 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-  // Vérifie que l'appelant est bien le prof.
-  const caller = createClient(url, anonKey, {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  const admin = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: isProf, error: roleError } = await caller.rpc("is_prof");
-  if (roleError || isProf !== true) return json({ error: "Réservé au prof" }, 403);
 
-  const admin = createClient(url, serviceKey);
+  // Vérifie que l'appelant est bien le prof : jeton de session -> utilisateur -> rôle.
+  // (Ne dépend que de la clé serveur, quelle que soit la génération des clés d'API.)
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: who, error: whoError } = await admin.auth.getUser(token);
+  if (whoError || !who?.user) return json({ error: "Session expirée, reconnectez-vous" }, 401);
+  const { data: me } = await admin
+    .from("profiles").select("role").eq("id", who.user.id).maybeSingle();
+  if (me?.role !== "prof") return json({ error: "Réservé au prof" }, 403);
+
   let body: Record<string, unknown>;
   try {
     body = await req.json();

@@ -6,6 +6,10 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Photographier votre copie papier après une étude de fonction.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choisir la photo de votre copie papier.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Plateforme S2</string>
 	<key>CFBundleExecutable</key>

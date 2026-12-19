@@ -40,7 +40,10 @@ update public.profiles set full_name = 'Awa N.' where id = auth.uid();
 -- Anonyme : ne lit rien
 set role anon;
 reset request.jwt.claim.sub;
-do $$ begin assert (select count(*) from public.profiles) = 0, 'anon lit des profils'; end $$;
+do $$ begin
+  assert (select count(*) from public.profiles) = 0, 'anon lit des profils';
+exception when insufficient_privilege then null;  -- encore plus strict : aucun droit
+end $$;
 \echo 'TOUS LES TESTS DU SOCLE PASSENT'
 -- Mot de passe provisoire : drapeau levé par l'élève lui-même
 reset role;
