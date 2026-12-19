@@ -25,6 +25,7 @@ class ClassDetailPage extends StatefulWidget {
 class _ClassDetailPageState extends State<ClassDetailPage> {
   SchoolClass? _class;
   List<StudentRow> _students = [];
+  List<StudentRow> _withoutClass = [];
   bool _loading = true;
 
   @override
@@ -38,9 +39,11 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
     try {
       final all = await widget.classes.myClasses();
       final students = await widget.classes.students(classId: widget.classId);
+      final withoutClass = await widget.classes.studentsWithoutClass();
       setState(() {
         _class = all.firstWhere((c) => c.id == widget.classId);
         _students = students;
+        _withoutClass = withoutClass;
       });
     } catch (e) {
       if (mounted) showError(context, e);
@@ -117,6 +120,80 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
     }
   }
 
+  /// Remet dans la classe des élèves qui existent déjà mais n'ont plus de
+  /// classe, puis propose de leur donner de nouveaux mots de passe.
+  Future<void> _addWithoutClass() async {
+    final picked = await askStudentsToAdd(context, _withoutClass);
+    if (picked == null || picked.isEmpty) return;
+    try {
+      await widget.classes.addExistingStudents(widget.classId, [
+        for (final s in picked) s.id,
+      ]);
+      await _load();
+      if (!mounted) return;
+      showInfo(context, '${picked.length} élève(s) remis dans la classe');
+      await _resetPasswords(picked);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  /// Nouveaux mots de passe provisoires pour plusieurs élèves, puis liste à
+  /// envoyer. Les comptes et les résultats des élèves ne sont pas touchés.
+  Future<void> _resetPasswords(List<StudentRow> students) async {
+    if (students.isEmpty) return;
+    final ok = await confirmResetPasswords(context, students.length);
+    if (!ok || !mounted) return;
+    final items = [
+      for (final s in students)
+        (userId: s.id, password: generateTemporaryPassword()),
+    ];
+    final progress = ValueNotifier(0);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        content: ValueListenableBuilder<int>(
+          valueListenable: progress,
+          builder: (context, done, _) => Row(
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(width: 16),
+              Expanded(child: Text('Mots de passe : $done / ${items.length}')),
+            ],
+          ),
+        ),
+      ),
+    );
+    List<String?> errors;
+    try {
+      errors = await widget.classes.resetStudentPasswords(
+        items,
+        onProgress: (done) => progress.value = done,
+      );
+    } finally {
+      if (mounted) Navigator.of(context).pop();
+    }
+    if (!mounted) return;
+    await showCredentialsSheet(
+      context,
+      [
+        for (final (i, s) in students.indexed)
+          if (errors[i] == null)
+            Credentials(
+              fullName: s.fullName,
+              identifier: s.loginLabel,
+              password: items[i].password,
+            ),
+      ],
+      errors: [
+        for (final (i, s) in students.indexed)
+          if (errors[i] != null) '${s.fullName} : ${errors[i]}',
+      ],
+      title: 'Nouveaux mots de passe : envoyez-les aux élèves',
+    );
+  }
+
   Future<void> _remove(StudentRow s) async {
     try {
       await widget.classes.removeStudent(widget.classId, s.id);
@@ -140,6 +217,34 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
               icon: const Icon(Icons.playlist_add),
               label: const Text('Ajouter une liste'),
             ),
+          if (c != null)
+            PopupMenuButton<String>(
+              tooltip: 'Plus d\'actions',
+              onSelected: (action) => action == 'existing'
+                  ? _addWithoutClass()
+                  : _resetPasswords(_students),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'existing',
+                  enabled: _withoutClass.isNotEmpty,
+                  child: ListTile(
+                    leading: const Icon(Icons.group_add),
+                    title: Text(
+                      'Remettre des élèves sans classe '
+                      '(${_withoutClass.length})',
+                    ),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'passwords',
+                  enabled: _students.isNotEmpty,
+                  child: const ListTile(
+                    leading: Icon(Icons.key),
+                    title: Text('Nouveaux mots de passe pour toute la classe'),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
       body: _loading && c == null
@@ -155,6 +260,36 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                     '${_students.length} élève(s) · ${c.schoolYear}',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  if (_withoutClass.isNotEmpty)
+                    Card(
+                      margin: const EdgeInsets.symmetric(vertical: 12),
+                      child: ListTile(
+                        leading: const Icon(Icons.group_add),
+                        title: Text(
+                          '${_withoutClass.length} élève(s) sans classe',
+                        ),
+                        subtitle: const Text(
+                          'Leurs comptes existent toujours. Remettez-les dans '
+                          'cette classe et envoyez-leur un nouveau mot de passe.',
+                        ),
+                        trailing: FilledButton(
+                          onPressed: _addWithoutClass,
+                          child: const Text('Remettre'),
+                        ),
+                        isThreeLine: true,
+                      ),
+                    ),
+                  if (_students.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => _resetPasswords(_students),
+                        icon: const Icon(Icons.key),
+                        label: const Text(
+                          'Nouveaux mots de passe pour toute la classe',
+                        ),
+                      ),
+                    ),
                   if (_students.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),

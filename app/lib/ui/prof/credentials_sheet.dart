@@ -108,11 +108,21 @@ class SendCredentialsButtons extends StatelessWidget {
   }
 }
 
+/// Liste lisible de tous les identifiants (une ligne par élève), à coller dans
+/// WhatsApp, un SMS ou un tableur.
+String credentialsListText(List<Credentials> list) => [
+  'Identifiants Maths Terminale S2 (mot de passe provisoire, à changer à la '
+      'première connexion) :',
+  for (final c in list)
+    '${c.fullName} : ${c.displayIdentifier} / ${c.password}',
+].join('\n');
+
 /// Affiche les identifiants créés, avec les boutons d'envoi pour chaque élève.
 Future<void> showCredentialsSheet(
   BuildContext context,
   List<Credentials> list, {
   List<String> errors = const [],
+  String? title,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -126,9 +136,10 @@ Future<void> showCredentialsSheet(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            list.length == 1
-                ? 'Compte créé : envoyez ses identifiants à l\'élève'
-                : '${list.length} comptes créés : envoyez les identifiants',
+            title ??
+                (list.length == 1
+                    ? 'Compte prêt : envoyez ses identifiants à l\'élève'
+                    : '${list.length} comptes prêts : envoyez les identifiants'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
@@ -137,25 +148,34 @@ Future<void> showCredentialsSheet(
             'à sa première connexion.',
           ),
           if (list.length > 1)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                icon: const Icon(Icons.copy_all),
-                label: const Text('Copier toute la liste'),
-                onPressed: () {
-                  Clipboard.setData(
-                    ClipboardData(
-                      text: list
-                          .map(
-                            (c) =>
-                                '${c.fullName}\t${c.displayIdentifier}\t${c.password}',
-                          )
-                          .join('\n'),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.copy_all),
+                  label: const Text('Copier toute la liste'),
+                  onPressed: () {
+                    Clipboard.setData(
+                      ClipboardData(text: credentialsListText(list)),
+                    );
+                    showInfo(
+                      context,
+                      'Liste copiée : collez-la dans WhatsApp, un SMS ou un tableur',
+                    );
+                  },
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.chat),
+                  label: const Text('Envoyer la liste par WhatsApp'),
+                  onPressed: () => _open(
+                    context,
+                    Uri.parse(
+                      'https://wa.me/?text='
+                      '${Uri.encodeComponent(credentialsListText(list))}',
                     ),
-                  );
-                  showInfo(context, 'Liste copiée (à coller dans un tableur)');
-                },
-              ),
+                  ),
+                ),
+              ],
             ),
           for (final e in errors)
             ListTile(
