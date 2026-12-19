@@ -1,6 +1,7 @@
 # Fabrique les applications à chaque envoi sur main (ou à la demande).
-# Secrets à créer dans GitHub > Settings > Secrets and variables > Actions :
-#   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY
+# Adresse du serveur et clé PUBLIQUE (« publishable ») de Supabase : publiques par
+# conception (la sécurité repose sur les règles RLS). Un secret GitHub du même nom,
+# s'il existe, les remplace.
 name: Fabriquer les applications
 
 on:
@@ -10,6 +11,8 @@ on:
 
 env:
   FLUTTER_VERSION: "3.50.3"
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://dqzgwlelsiylobmsgapn.supabase.co' }}
+  SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_p-tmd29p2B_W6WTwIdQk5w_psGcTzDM' }}
 
 jobs:
   android:
@@ -25,8 +28,8 @@ jobs:
       - run: flutter test
       - run: >
           flutter build apk --release
-          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: plateforme-s2-android
@@ -42,8 +45,8 @@ jobs:
       - run: flutter pub get
       - run: >
           flutter build web --release --no-web-resources-cdn
-          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@v4
         with: { name: plateforme-s2-web, path: app/build/web }
 
@@ -57,7 +60,7 @@ jobs:
       - run: flutter pub get
       - run: >
           flutter build windows --release
-          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@v4
         with: { name: plateforme-s2-windows, path: app/build/windows/x64/runner/Release }
