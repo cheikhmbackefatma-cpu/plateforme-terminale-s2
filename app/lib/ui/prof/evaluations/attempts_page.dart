@@ -102,9 +102,10 @@ class _AttemptsPageState extends State<AttemptsPage> {
                       if (r.submitReason == 'incident') 'rendue après incident',
                       if (r.late) 'commencée après la fermeture',
                       ?paperStatusLabel(r),
-                      if (r.incidents.isNotEmpty)
-                        '${r.incidents.length} incident(s) : '
-                            '${r.incidents.map(incidentLabel).join(' ; ')}',
+                      if (isWebAttempt(r.incidents)) webAttemptLabel,
+                      if (realIncidents(r.incidents).isNotEmpty)
+                        '${realIncidents(r.incidents).length} incident(s) : '
+                            '${realIncidents(r.incidents).map(incidentLabel).join(' ; ')}',
                     ].join(' · '),
                   ),
                   isThreeLine:

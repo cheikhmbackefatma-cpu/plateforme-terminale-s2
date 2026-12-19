@@ -19,6 +19,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 | 4 | Protections : mode avion, verrouillage d'écran, incidents | ✅ fait (à essayer sur de vrais appareils) |
 | 5 | Études de fonction : photos de copie vers PDF, correction par grille | ✅ |
 | 6 | Grille de suivi, courbe de l'élève, tableau de bord | ✅ |
+| + | Version élève iPhone dans Safari (site installable, mode avion) | ✅ (à essayer sur un vrai iPhone) |
 
 ## Mise en route (une seule fois)
 
@@ -59,6 +60,24 @@ flutter build windows --dart-define-from-file=config.json      # app Windows
 flutter build web --no-web-resources-cdn --dart-define-from-file=config.json
 ```
 La clé *publishable* est publique par conception : la sécurité repose sur les règles RLS.
+
+## Version élève pour iPhone (Safari, gratuite)
+Sans compte Apple payant, les élèves iPhone passent les évaluations sur le **site web**,
+installé sur l'écran d'accueil. Le même site sert d'espace au prof.
+
+- Adresse : `https://cheikhmbackefatma-cpu.github.io/plateforme-terminale-s2/`
+  (GitHub Pages, mis à jour automatiquement à chaque envoi sur `main`).
+- L'élève l'ouvre dans **Safari**, touche **Partager → Sur l'écran d'accueil → Ajouter**,
+  puis ouvre l'icône « Plateforme S2 ». Une épreuve ne peut commencer que depuis cette icône.
+- Protections gardées : **mode avion exigé** (le site s'ouvre sans internet grâce à
+  `web/sw.js`), clé d'accès, chrono, notation sur le serveur, **chaque sortie de la page
+  signalée** au prof, réouverture de l'épreuve signalée, photos de la copie par l'appareil
+  photo. Accès guidé conseillé (triple clic sur le bouton latéral).
+- Limites : le site ne peut ni verrouiller l'écran ni vérifier l'Accès guidé. Chaque copie
+  passée ainsi est marquée « Passée dans Safari (version web, protections réduites) » dans
+  la liste des copies du prof.
+- Réservée aux iPhone/iPad : sur Android et ordinateur, l'élève est renvoyé vers l'application.
+- Copies, paquets et photos sont gardés dans le navigateur (IndexedDB) jusqu'à l'envoi.
 
 ## Comptes élèves
 - **L'élève ne crée pas son compte : le prof l'ajoute** dans la page de sa classe, un par

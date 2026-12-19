@@ -96,5 +96,19 @@ String incidentLabel(Incident i) => switch (i.type) {
     'Internet réactivé${i.seconds > 0 ? ' pendant ${i.seconds} s' : ''}',
   'sortie' => 'Sortie de l\'application pendant ${i.seconds} s',
   'verrouillage' => 'Verrouillage de l\'écran désactivé',
+  'reprise' => 'Épreuve fermée puis rouverte',
+  'web' => webAttemptLabel,
   _ => i.type,
 };
+
+/// Marque d'une copie passée sur la version web (Safari sur iPhone) : ce n'est
+/// pas un incident, mais le prof doit savoir que les protections sont plus faibles.
+const webAttemptLabel =
+    'Passée dans Safari (version web, protections réduites)';
+
+bool isWebAttempt(List<Incident> incidents) =>
+    incidents.any((i) => i.type == 'web');
+
+/// Incidents réels, sans la marque « version web ».
+List<Incident> realIncidents(List<Incident> incidents) =>
+    incidents.where((i) => i.type != 'web').toList();

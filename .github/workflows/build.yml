@@ -62,8 +62,13 @@ jobs:
           git commit -q -m "APK ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
 
+  # Site web : espace du prof ET version élève pour iPhone (Safari, gratuite).
+  # Publié sur la branche « gh-pages », servie par GitHub Pages à l'adresse
+  # https://<compte>.github.io/<dépôt>/ (Réglages > Pages > branche gh-pages).
   web:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
@@ -72,10 +77,26 @@ jobs:
       - run: flutter pub get
       - run: >
           flutter build web --release --no-web-resources-cdn
+          --base-href /${{ github.event.repository.name }}/
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
+      # Fichiers gardés sur l'iPhone pour ouvrir le site en mode avion ; nouvelle
+      # version du service worker à chaque fabrication (mise à jour des élèves).
+      - run: |
+          python3 tool/precache.py build/web
+          sed -i "s/plateforme-s2-v1/plateforme-s2-${GITHUB_SHA::7}/" build/web/sw.js
+          touch build/web/.nojekyll
       - uses: actions/upload-artifact@v4
         with: { name: plateforme-s2-web, path: app/build/web }
+      - name: Publier le site sur la branche gh-pages
+        run: |
+          cd build/web
+          git init -q -b gh-pages
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Site ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
 
   windows:
     runs-on: windows-latest
