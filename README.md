@@ -183,6 +183,16 @@ Mise en place : créer un projet Firebase, y ajouter l'app Android
 messagingSenderId, projectId) dans `FIREBASE_*` du workflow, déployer la fonction
 `notify-class` et créer le secret Supabase `FIREBASE_SERVICE_ACCOUNT` (JSON du compte
 de service). Sans cette configuration, l'app marche normalement, sans notifications.
+Projet Firebase utilisé : `plateforme-s2` (valeurs déjà dans le workflow). Windows et la
+version Safari ne reçoivent pas de notifications.
+
+## Signature de l'APK (clé fixe)
+L'APK est signé avec `app/android/app/signature-plateforme-s2.p12`, protégé par un long
+mot de passe gardé dans le secret GitHub `ANDROID_KEYSTORE_PASSWORD`. La clé est la même
+à chaque fabrication : les mises à jour s'installent par-dessus l'ancienne version, sans
+désinstaller (les copies hors ligne des élèves sont conservées). Sans ce secret, l'APK est
+signé avec une clé debug changeante (désinstallation obligatoire à chaque mise à jour).
+Ne jamais perdre ce mot de passe ni changer ce fichier.
 
 ## Tests
 ```bash
