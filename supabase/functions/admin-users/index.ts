@@ -57,8 +57,9 @@ Deno.serve(async (req) => {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: who, error: whoError } = await admin.auth.getUser(token);
   if (whoError || !who?.user) return json({ error: "Session expirée, reconnectez-vous" }, 401);
-  const { data: me } = await admin
+  const { data: me, error: meError } = await admin
     .from("profiles").select("role").eq("id", who.user.id).maybeSingle();
+  if (meError) return json({ error: `Lecture du profil impossible : ${meError.message}` }, 500);
   if (me?.role !== "prof") return json({ error: "Réservé au prof" }, 403);
 
   let body: Record<string, unknown>;

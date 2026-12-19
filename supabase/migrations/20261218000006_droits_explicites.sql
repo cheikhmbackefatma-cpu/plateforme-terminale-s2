@@ -19,3 +19,10 @@ grant select on public.chapters to authenticated;
 grant insert, update, delete on public.evaluations to authenticated;
 grant select, delete on public.attempts to authenticated;
 grant select on public.students_overview, public.student_evaluations to authenticated;
+
+-- Rôle serveur (fonctions Edge admin-users et notify-class) : il ignore les règles RLS
+-- mais a quand même besoin des droits SQL.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
