@@ -41,7 +41,7 @@ class _AiImportPageState extends State<AiImportPage> {
 
   String get _prompt => buildAiPrompt(
     exercise: _source.text.trim().isEmpty
-        ? '(voir la photo jointe)'
+        ? '(voir le fichier joint : photo ou PDF)'
         : _source.text.trim(),
     chapter: _chapters.where((c) => c.id == _chapterId).firstOrNull?.title,
     questionCount: _count,
@@ -85,7 +85,7 @@ class _AiImportPageState extends State<AiImportPage> {
                 decoration: const InputDecoration(
                   hintText:
                       'Collez ou tapez l\'énoncé (formules en LaTeX possibles). '
-                      'Avec une photo, laissez vide et joignez la photo dans l\'IA.',
+                      'Avec une photo ou un PDF, laissez vide et joignez le fichier dans l\'IA.',
                 ),
               ),
               const SizedBox(height: 12),
@@ -127,8 +127,8 @@ class _AiImportPageState extends State<AiImportPage> {
               Text('2. Copiez la consigne dans une IA gratuite', style: title),
               const SizedBox(height: 4),
               const Text(
-                'ChatGPT, Gemini, Claude ou une autre. Ajoutez la photo de '
-                'l\'énoncé si besoin.',
+                'ChatGPT, Gemini, Claude ou une autre. Ajoutez la photo ou le PDF '
+                'de l\'énoncé si besoin.',
               ),
               const SizedBox(height: 8),
               FilledButton.tonalIcon(

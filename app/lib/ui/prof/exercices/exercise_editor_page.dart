@@ -1,8 +1,10 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/exercise_repository.dart';
 import '../../../domain/exercise.dart';
+import '../../../domain/pdf_pages.dart';
 import '../../widgets/common.dart';
 import '../../widgets/stored_image.dart';
 import 'question_editor.dart';
@@ -31,6 +33,7 @@ class _ExerciseEditorPageState extends State<ExerciseEditorPage> {
   Exercise? _exercise;
   List<Chapter> _chapters = [];
   bool _busy = false;
+  bool _pdfBusy = false;
   bool _dirty = false;
 
   @override
@@ -113,6 +116,48 @@ class _ExerciseEditorPageState extends State<ExerciseEditorPage> {
       _touch();
     } catch (e) {
       if (mounted) showError(context, e);
+    }
+  }
+
+  /// Énoncé en PDF : chaque page devient une image de l'exercice, visible
+  /// par les élèves et emportée dans le paquet hors ligne.
+  Future<void> _addPdf() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    );
+    final file = picked.firstOrNull;
+    if (file == null) return;
+    setState(() => _pdfBusy = true);
+    try {
+      final bytes = await file.readAsBytes();
+      final pages = await pdfToPageImages(bytes);
+      if (pages.isEmpty) throw const FormatException('PDF vide ou illisible');
+      final base = file.name.replaceAll(
+        RegExp(r'\.pdf$', caseSensitive: false),
+        '',
+      );
+      for (final (i, page) in pages.indexed) {
+        final path = await widget.repo.uploadImage(
+          page,
+          '$base-page${i + 1}.jpg',
+        );
+        if (!mounted) return;
+        setState(() => _exercise!.images.add(path));
+      }
+      _touch();
+      if (mounted) {
+        showInfo(
+          context,
+          pages.length >= maxPdfPages
+              ? 'PDF ajouté : les $maxPdfPages premières pages seulement'
+              : 'PDF ajouté : ${pages.length} page(s)',
+        );
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _pdfBusy = false);
     }
   }
 
@@ -282,6 +327,18 @@ class _ExerciseEditorPageState extends State<ExerciseEditorPage> {
                               'Figure, courbe ou tableau de variations',
                             ),
                             onPressed: _addImage,
+                          ),
+                          OutlinedButton.icon(
+                            icon: _pdfBusy
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.picture_as_pdf),
+                            label: const Text('Énoncé en PDF'),
+                            onPressed: _pdfBusy ? null : _addPdf,
                           ),
                         ],
                       ),
