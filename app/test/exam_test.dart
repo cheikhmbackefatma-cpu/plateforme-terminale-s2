@@ -296,4 +296,71 @@ void main() {
     expect(local.status, AttemptStatus.envoyee);
     expect(local.note20, 15);
   });
+
+  testWidgets('réponse écrite : le champ garde le clavier pendant la saisie', (
+    tester,
+  ) async {
+    final repo = FakeEvalRepo(client, MemoryStore());
+    final attempt = LocalAttempt(
+      id: 'a5',
+      evaluationId: 'ev1',
+      startedAt: DateTime.now(),
+      durationMinutes: 30,
+      questionOrder: const ['q2'],
+    );
+    final package = EvaluationPackage(
+      evaluationId: 'ev1',
+      title: 'Devoir 1',
+      durationMinutes: 30,
+      closesAt: DateTime.now().add(const Duration(days: 1)),
+      shuffle: false,
+      networkRule: 'soumettre',
+      exercises: [
+        Exercise(
+          id: 'e1',
+          chapterId: 4,
+          title: 'Logarithme',
+          statement: 'Soit f(x) = ln x',
+          questions: [
+            Question(
+              id: 'q2',
+              type: QuestionType.courte,
+              prompt: 'Une primitive de 1/x ?',
+            ),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ExamPage(
+          repo: repo,
+          package: package,
+          attempt: attempt,
+          lockdown: FakeLockdown(),
+          offlineChanges: Stream.value(true),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    EditableTextState field() =>
+        tester.state<EditableTextState>(find.byType(EditableText));
+
+    await tester.showKeyboard(find.byType(TextField));
+    final first = field();
+    tester.testTextInput.enterText('ln');
+    await tester.pump();
+    // Le chrono reconstruit l'écran chaque seconde.
+    await tester.pump(const Duration(seconds: 2));
+
+    // Même champ, toujours actif : le clavier ne s'est pas fermé.
+    expect(identical(field(), first), isTrue);
+    expect(field().widget.focusNode.hasFocus, isTrue);
+
+    tester.testTextInput.enterText('ln(x)');
+    await tester.pump();
+    expect(find.text('ln(x)'), findsOneWidget);
+    expect(attempt.responses['q2'], 'ln(x)');
+  });
 }
