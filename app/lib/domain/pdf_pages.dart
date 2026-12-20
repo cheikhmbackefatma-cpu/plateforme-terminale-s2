@@ -4,7 +4,7 @@ import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart';
 
 /// Nombre maximal de pages gardées d'un PDF d'énoncé.
-const maxPdfPages = 10;
+const maxPdfPages = 20;
 
 /// Transforme chaque page d'un PDF d'énoncé en image JPEG légère.
 ///

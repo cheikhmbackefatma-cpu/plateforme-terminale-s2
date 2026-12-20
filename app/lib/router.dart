@@ -24,6 +24,7 @@ import 'ui/eleve/suivi_page.dart';
 import 'ui/prof/exercices/ai_import_page.dart';
 import 'ui/prof/exercices/exercise_bank_page.dart';
 import 'ui/prof/exercices/exercise_editor_page.dart';
+import 'ui/prof/exercices/pdf_exercise_page.dart';
 import 'ui/prof/prof_home_page.dart';
 import 'ui/prof/students_page.dart';
 
@@ -143,6 +144,10 @@ GoRouter buildRouter(AppServices s) {
               GoRoute(
                 path: 'import',
                 builder: (_, _) => AiImportPage(repo: s.exercises),
+              ),
+              GoRoute(
+                path: 'pdf',
+                builder: (_, _) => PdfExercisePage(repo: s.exercises),
               ),
               GoRoute(
                 path: ':id',

@@ -47,6 +47,11 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
   bool _paper = false;
   List<RubricCriterion> _rubric = defaultStudyRubric();
   final _selected = <String>[];
+
+  /// Exercices proposés : la banque courante, plus les exercices archivés
+  /// déjà choisis pour cette évaluation.
+  Iterable<ExerciseSummary> get _choices =>
+      _bank.where((e) => !e.archived || _selected.contains(e.id));
   bool _published = false;
   bool _loading = true;
   bool _busy = false;
@@ -62,7 +67,11 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
     try {
       _classList = await widget.classes.myClasses();
       _chapters = await widget.exercises.chapters();
-      _bank = await widget.exercises.list(status: ExerciseStatus.publie);
+      // Archives comprises : une évaluation existante peut en utiliser.
+      _bank = await widget.exercises.list(
+        status: ExerciseStatus.publie,
+        archived: null,
+      );
       _classId = _classList.firstOrNull?.id;
       if (_id != null) {
         final e = await widget.repo.get(_id!);
@@ -111,6 +120,10 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
     }
     if (normalizeAccessCode(_code.text).length < 6) {
       return 'La clé d\'accès doit avoir au moins 6 caractères.';
+    }
+    if (!_paper && _bank.any((e) => e.isPdfOnly && _selected.contains(e.id))) {
+      return 'Un exercice PDF se rédige sur papier : activez la partie '
+          'rédigée sur papier et sa grille.';
     }
     if (_paper) {
       if (_rubric.isEmpty) return 'Ajoutez au moins un critère à la grille.';
@@ -483,7 +496,7 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                       'Exercices (${_selected.length} choisis)',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    if (_bank.isEmpty)
+                    if (_choices.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(16),
                         child: Text(
@@ -491,29 +504,43 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                         ),
                       ),
                     for (final c in _chapters)
-                      if (_bank.any((e) => e.chapterId == c.id))
+                      if (_choices.any((e) => e.chapterId == c.id))
                         ExpansionTile(
                           title: Text(c.title),
-                          initiallyExpanded: _bank.any(
+                          initiallyExpanded: _choices.any(
                             (e) =>
                                 e.chapterId == c.id && _selected.contains(e.id),
                           ),
                           children: [
-                            for (final e in _bank.where(
+                            for (final e in _choices.where(
                               (e) => e.chapterId == c.id,
                             ))
                               CheckboxListTile(
                                 value: _selected.contains(e.id),
+                                secondary: e.isPdfOnly
+                                    ? const Icon(Icons.picture_as_pdf)
+                                    : null,
                                 title: Text(e.title),
                                 subtitle: Text(
-                                  '${e.questionCount} question(s)'
-                                  '${e.practice ? ' · aussi en entraînement libre' : ''}',
+                                  [
+                                    if (e.isPdfOnly)
+                                      'PDF · ${e.pageCount} page(s) · réponse sur papier'
+                                    else
+                                      '${e.questionCount} question(s)',
+                                    if (e.practice)
+                                      'aussi en entraînement libre',
+                                    if (e.archived) 'archivé',
+                                  ].join(' · '),
                                 ),
-                                onChanged: (v) => setState(
-                                  () => v == true
-                                      ? _selected.add(e.id)
-                                      : _selected.remove(e.id),
-                                ),
+                                onChanged: (v) => setState(() {
+                                  if (v != true) {
+                                    _selected.remove(e.id);
+                                    return;
+                                  }
+                                  _selected.add(e.id);
+                                  // Un exercice PDF se rédige sur papier.
+                                  if (e.isPdfOnly) _paper = true;
+                                }),
                               ),
                           ],
                         ),
