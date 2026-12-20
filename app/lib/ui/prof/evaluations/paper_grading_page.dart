@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../../../data/evaluation_repository.dart';
 import '../../../domain/paper.dart';
 import '../../widgets/common.dart';
+import 'copy_annotator_page.dart';
 
 /// Correction de la partie rédigée : copie photographiée (PDF) à gauche,
 /// grille de critères, remarques par page et commentaire à droite.
@@ -28,6 +29,10 @@ class _PaperGradingPageState extends State<PaperGradingPage> {
   AttemptRow? _attempt;
   EvaluationInfo? _evaluation;
   Uint8List? _pdf;
+
+  /// Copie annotée au crayon et rendue à l'élève.
+  Uint8List? _corrected;
+  bool _showCorrected = true;
   Object? _error;
   final _scores = <String, double>{};
   final _annotations = <({int page, String text})>[];
@@ -47,7 +52,12 @@ class _PaperGradingPageState extends State<PaperGradingPage> {
       final pdf = a.paperPath == null
           ? null
           : await widget.repo.paperPdf(a.paperPath!);
+      final correctedPath = await widget.repo.correctedCopyPath(a.id);
+      final corrected = correctedPath == null
+          ? null
+          : await widget.repo.paperPdf(correctedPath);
       setState(() {
+        _corrected = corrected;
         _attempt = a;
         _evaluation = e;
         _pdf = pdf;
@@ -59,6 +69,39 @@ class _PaperGradingPageState extends State<PaperGradingPage> {
       });
     } catch (e) {
       setState(() => _error = e);
+    }
+  }
+
+  Future<void> _annotate() async {
+    final a = _attempt!;
+    final annotated = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => CopyAnnotatorPage(
+          // On repart de la copie déjà annotée pour garder les traits.
+          pdf: _corrected ?? _pdf!,
+          title: '${_evaluation!.title} · ${a.studentName} · corrigée',
+        ),
+      ),
+    );
+    if (annotated == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.repo.saveCorrectedCopy(a, annotated);
+      if (!mounted) return;
+      setState(() {
+        _corrected = annotated;
+        _showCorrected = true;
+      });
+      showInfo(
+        context,
+        'Copie annotée rendue. L\'élève la verra quand la correction '
+        'sera enregistrée.',
+      );
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -272,14 +315,48 @@ class _PaperGradingPageState extends State<PaperGradingPage> {
         child: Text('La copie papier n\'est pas encore arrivée.'),
       );
     } else {
-      final viewer = PdfPreview(
-        build: (_) async => _pdf!,
-        allowPrinting: true,
-        allowSharing: false,
-        canChangePageFormat: false,
-        canChangeOrientation: false,
-        canDebug: false,
-        pdfFileName: 'copie-${_attempt!.studentName}.pdf',
+      final shown = _showCorrected && _corrected != null ? _corrected! : _pdf!;
+      final viewer = Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilledButton.icon(
+                  icon: const Icon(Icons.edit),
+                  label: const Text('Écrire sur la copie'),
+                  onPressed: _busy ? null : _annotate,
+                ),
+                if (_corrected != null)
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Originale')),
+                      ButtonSegment(value: true, label: Text('Annotée')),
+                    ],
+                    selected: {_showCorrected},
+                    onSelectionChanged: (v) =>
+                        setState(() => _showCorrected = v.first),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: PdfPreview(
+              key: ValueKey(shown),
+              build: (_) async => shown,
+              allowPrinting: true,
+              allowSharing: false,
+              canChangePageFormat: false,
+              canChangeOrientation: false,
+              canDebug: false,
+              pdfFileName: 'copie-${_attempt!.studentName}.pdf',
+            ),
+          ),
+        ],
       );
       body = LayoutBuilder(
         builder: (context, box) => box.maxWidth >= 900

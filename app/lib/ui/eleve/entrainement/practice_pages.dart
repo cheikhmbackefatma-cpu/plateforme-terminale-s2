@@ -6,7 +6,7 @@ import '../../../domain/exercise.dart';
 import '../../../domain/grading.dart';
 import '../../widgets/math_text.dart';
 import '../../widgets/question_input.dart';
-import '../../widgets/stored_image.dart';
+import '../../widgets/page_viewer.dart';
 
 /// Entraînement libre : choix du chapitre puis de l'exercice.
 class PracticeHomePage extends StatefulWidget {
@@ -57,11 +57,16 @@ class _PracticeHomePageState extends State<PracticeHomePage> {
                       ))
                         ListTile(
                           title: Text(e.title),
+                          leading: e.isPdfOnly
+                              ? const Icon(Icons.picture_as_pdf)
+                              : null,
                           subtitle: Text(
-                            '${e.questionCount} question(s) · '
+                            '${e.isPdfOnly ? 'PDF · ${e.pageCount} page(s)' : '${e.questionCount} question(s)'} · '
                             '${['Facile', 'Moyen', 'Difficile'][e.difficulty - 1]}',
                           ),
-                          trailing: const Icon(Icons.play_arrow),
+                          trailing: Icon(
+                            e.isPdfOnly ? Icons.open_in_full : Icons.play_arrow,
+                          ),
                           onTap: () => context.push('/eleve/exercice/${e.id}'),
                         ),
                     ],
@@ -130,14 +135,25 @@ class _PracticeExercisePageState extends State<PracticeExercisePage> {
                   Text(e.title, style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 8),
                   if (e.statement.isNotEmpty) MathText(e.statement),
-                  for (final img in e.images)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: StoredImage(path: img, loader: widget.repo.image),
+                  StatementPages(
+                    title: e.title,
+                    count: e.images.length,
+                    load: (i) => widget.repo.image(e.images[i]),
+                  ),
+                  if (e.questions.isEmpty)
+                    const Card(
+                      child: ListTile(
+                        leading: Icon(Icons.edit_note),
+                        title: Text('Exercice à traiter sur papier'),
+                        subtitle: Text(
+                          'Lisez l\'énoncé et rédigez votre réponse sur une '
+                          'feuille.',
+                        ),
+                      ),
                     ),
                   for (final (i, q) in e.questions.indexed)
                     _questionCard(context, i, q),
-                  if (done)
+                  if (done && e.questions.isNotEmpty)
                     Card(
                       color: Theme.of(context).colorScheme.primaryContainer,
                       child: ListTile(

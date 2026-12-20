@@ -347,6 +347,41 @@ class EvaluationRepository {
   Future<Uint8List> paperPdf(String path) =>
       _client.storage.from('copies').download(path);
 
+  /// Copie annotée par le prof (null si aucune, ou si la base n'a pas
+  /// encore la colonne : l'app reste utilisable avant la mise à jour SQL).
+  Future<String?> correctedCopyPath(String attemptId) async {
+    try {
+      final row = await _client
+          .from('attempts')
+          .select('paper_corrected_path')
+          .eq('id', attemptId)
+          .single();
+      return row['paper_corrected_path'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Range la copie annotée dans le dossier de l'élève et la lui rend.
+  Future<void> saveCorrectedCopy(AttemptRow a, Uint8List pdf) async {
+    final path = '${a.studentId}/${a.id}-corrigee.pdf';
+    await _client.storage
+        .from('copies')
+        .uploadBinary(
+          path,
+          pdf,
+          fileOptions: const FileOptions(
+            contentType: 'application/pdf',
+            upsert: true,
+            cacheControl: '0',
+          ),
+        );
+    await _client.rpc(
+      'set_corrected_copy',
+      params: {'p_attempt_id': a.id, 'p_path': path},
+    );
+  }
+
   Future<double?> gradePaper(
     String attemptId, {
     required Map<String, double> rubric,
