@@ -56,10 +56,30 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!-- Écran de chargement, visible tout de suite même avec une connexion lente. -->
+  <div id="chargement">
+    <div class="logo">&Sigma;</div>
+    <div class="titre">Maths Terminale S2</div>
+    <div class="roue"></div>
+    <div id="chargement-texte">Chargement… (la première ouverture peut prendre une minute)</div>
+  </div>
+  <style>
+    #chargement { position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; background: #f5faf5;
+      font-family: -apple-system, system-ui, sans-serif; color: #1b3a26; text-align: center;
+      padding: 24px; z-index: 10; }
+    #chargement .logo { font-size: 56px; font-weight: bold; color: #2e6b45; }
+    #chargement .titre { font-size: 22px; }
+    #chargement-texte { font-size: 14px; color: #4a5a50; max-width: 320px; }
+    #chargement .roue { width: 32px; height: 32px; border-radius: 50%;
+      border: 4px solid #cfe3d5; border-top-color: #2e6b45; animation: tourne 1s linear infinite; }
+    @keyframes tourne { to { transform: rotate(360deg); } }
+  </style>
   <script>
-    // Ouverture sans internet (mode avion) : voir sw.js.
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Si le site a déjà été ouvert, le service worker est enregistré : il sert
+    // les fichiers gardés sur l'appareil (ouverture rapide, même en mode avion).
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      document.getElementById('chargement-texte').textContent = 'Chargement…';
     }
   </script>
   <script src="flutter_bootstrap.js" async></script>
