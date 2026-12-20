@@ -77,12 +77,15 @@ class EvaluationsSection extends StatefulWidget {
 }
 
 class _Item {
-  _Item(this.info, this.downloaded, this.local, this.server);
+  _Item(this.info, this.downloaded, this.local, this.server, this.reopen);
 
   final EvaluationInfo info;
   final bool downloaded;
   final LocalAttempt? local;
   final AttemptRow? server;
+
+  /// Copie renvoyée par le prof, pas encore reprise sur cet appareil.
+  final ReopenInfo? reopen;
 }
 
 class EvaluationsSectionState extends State<EvaluationsSection> {
@@ -98,18 +101,23 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
         server = await widget.repo.myServerAttempts();
       } catch (_) {}
     }
-    return (
-      [
-        for (final e in list)
-          _Item(
-            e,
-            await widget.repo.isDownloaded(e.id),
-            locals.where((a) => a.evaluationId == e.id).firstOrNull,
-            server.where((a) => a.evaluationId == e.id).firstOrNull,
-          ),
-      ],
-      fromCache,
-    );
+    final reopens = await widget.repo.reopenInfos();
+    final items = <_Item>[];
+    for (final e in list) {
+      final local = locals.where((a) => a.evaluationId == e.id).firstOrNull;
+      final srv = server.where((a) => a.evaluationId == e.id).firstOrNull;
+      final reopen = reopens[srv?.id ?? local?.id];
+      items.add(
+        _Item(
+          e,
+          await widget.repo.isDownloaded(e.id),
+          local,
+          srv,
+          reopen != null && reopen.pendingFor(local) ? reopen : null,
+        ),
+      );
+    }
+    return (items, fromCache);
   }
 
   void reload() => setState(() => _future = _load());
@@ -147,7 +155,35 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
     }
   }
 
-  Future<void> _start(EvaluationInfo e, LocalAttempt? existing) async {
+  Future<void> _start(
+    EvaluationInfo e,
+    LocalAttempt? existing, {
+    ReopenInfo? reopen,
+  }) async {
+    // Copie renvoyée absente du téléphone : on la récupère tant qu'internet
+    // est là (avant le mode avion).
+    if (reopen != null && existing == null) {
+      setState(() => _busy.add(e.id));
+      try {
+        existing = await widget.repo.fetchServerCopy(
+          reopen.attemptId,
+          e.durationMinutes,
+        );
+        await widget.repo.saveLocal(existing);
+      } catch (_) {
+        if (mounted) {
+          showInfo(
+            context,
+            'Activez internet un instant pour récupérer votre copie, '
+            'puis remettez le mode avion.',
+          );
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _busy.remove(e.id));
+      }
+    }
+    if (!mounted) return;
     final ready = await context.push<bool>('/eleve/preparation', extra: e);
     if (ready != true || !mounted) return;
     final code = await _askCode(e);
@@ -168,6 +204,23 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
             shuffle: pkg.shuffle,
             seed: id,
           ),
+        );
+        await widget.repo.saveLocal(attempt);
+      }
+      if (attempt.questionOrder.isEmpty) {
+        attempt.questionOrder.addAll(
+          buildQuestionOrder(
+            pkg.exercises,
+            shuffle: pkg.shuffle,
+            seed: attempt.id,
+          ),
+        );
+      }
+      if (reopen != null && attempt.reopenRound < reopen.count) {
+        attempt.reopen(
+          round: reopen.count,
+          minutes: reopen.minutes ?? e.durationMinutes,
+          now: DateTime.now(),
         );
         await widget.repo.saveLocal(attempt);
       }
@@ -276,10 +329,11 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
     final now = DateTime.now();
     final busy = _busy.contains(e.id);
     final local = it.local;
+    final reopen = it.reopen;
     final note = it.server?.note20 ?? local?.note20;
+    final resumed = local != null && local.status == AttemptStatus.enCours;
     final finished =
-        it.server != null ||
-        (local != null && local.status != AttemptStatus.enCours);
+        reopen == null && !resumed && (it.server != null || local != null);
 
     String status;
     Widget? action;
@@ -288,7 +342,24 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
         local != null &&
         local.status != AttemptStatus.enCours &&
         local.paperPages == null;
-    if (finished) {
+    if (reopen != null) {
+      final minutes = reopen.minutes ?? e.durationMinutes;
+      if (!it.downloaded) {
+        status =
+            'Copie renvoyée par le professeur · téléchargez le devoir pour '
+            'la reprendre';
+        action = FilledButton.tonal(
+          onPressed: busy ? null : () => _download(e),
+          child: const Text('Télécharger'),
+        );
+      } else {
+        status = 'Copie renvoyée par le professeur · $minutes min accordées';
+        action = FilledButton(
+          onPressed: busy ? null : () => _start(e, local, reopen: reopen),
+          child: const Text('Reprendre'),
+        );
+      }
+    } else if (finished) {
       final auto = it.server?.autoScore ?? local?.autoScore;
       final autoTotal = it.server?.autoTotal ?? local?.autoTotal;
       status = note != null
@@ -316,13 +387,16 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
           child: const Text('Photographier'),
         );
       }
-      if (action == null && it.server != null && e.isClosed(now)) {
+      if (action == null &&
+          it.server != null &&
+          e.isClosed(now) &&
+          (local == null || local.status == AttemptStatus.envoyee)) {
         action = TextButton(
           onPressed: () => context.push('/eleve/corrige/${it.server!.id}'),
           child: const Text('Corrigé'),
         );
       }
-    } else if (local != null) {
+    } else if (resumed) {
       status = 'En cours · ${local.remainingSeconds(now) ~/ 60} min restantes';
       action = FilledButton(
         onPressed: busy ? null : () => _start(e, local),
@@ -363,7 +437,9 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  finished
+                  reopen != null
+                      ? Icons.replay
+                      : finished
                       ? Icons.task_alt
                       : it.downloaded
                       ? Icons.offline_pin

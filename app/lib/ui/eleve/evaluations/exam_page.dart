@@ -12,6 +12,7 @@ import '../../../domain/exam_guard.dart';
 import '../../../domain/exercise.dart';
 import '../../../platform/lockdown.dart';
 import 'paper_capture_page.dart';
+import 'review_sheet.dart';
 import '../../widgets/math_text.dart';
 import '../../widgets/page_viewer.dart';
 import '../../widgets/question_input.dart';
@@ -58,6 +59,9 @@ class _ExamPageState extends State<ExamPage> {
   Timer? _ticker;
   int _remaining = 0;
   bool _submitting = false;
+  bool _reviewOpen = false;
+  final _questionKeys = <String, GlobalKey>{};
+  final _scroll = ScrollController();
 
   late final ExamGuard _guard = ExamGuard(
     rule: widget.package.networkRule,
@@ -81,7 +85,11 @@ class _ExamPageState extends State<ExamPage> {
       a.incidents.add(Incident('web', now));
     }
     // Épreuve déjà commencée puis fermée (app ou page quittée) : signalé.
-    if (_elapsedAtOpen > 0) a.incidents.add(Incident('reprise', now));
+    // (Sauf à la reprise d'une copie renvoyée par le prof, déjà notée.)
+    if (_elapsedAtOpen > 0 &&
+        (a.incidents.isEmpty || a.incidents.last.type != 'rouverte')) {
+      a.incidents.add(Incident('reprise', now));
+    }
     widget.repo.saveLocal(a);
     _tick();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
@@ -172,6 +180,10 @@ class _ExamPageState extends State<ExamPage> {
     if (_submitting) return;
     _submitting = true;
     _ticker?.cancel();
+    // Temps écoulé ou incident pendant la relecture : on la ferme.
+    if (_reviewOpen && mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
     _guard.close(DateTime.now());
     a
       ..submittedAt = DateTime.now()
@@ -219,40 +231,51 @@ class _ExamPageState extends State<ExamPage> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// Relecture avant de rendre : récapitulatif des réponses, questions sans
+  /// réponse signalées, confirmation.
   Future<void> _confirmSubmit() async {
-    final unanswered = a.questionOrder
-        .where((id) => a.responses[id] == null || a.responses[id] == '')
-        .length;
-    final ok = await showDialog<bool>(
+    final questions = [for (final id in a.questionOrder) ?_questions[id]];
+    _reviewOpen = true;
+    final choice = await showDialog<ReviewChoice>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Rendre la copie ?'),
-        content: Text(
-          unanswered == 0
-              ? 'Vous ne pourrez plus modifier vos réponses.'
-              : '$unanswered question(s) sans réponse. Vous ne pourrez plus '
-                    'modifier vos réponses.',
+      barrierDismissible: false,
+      builder: (context) => Dialog.fullscreen(
+        child: ReviewSheet(
+          questions: questions,
+          responses: a.responses,
+          remaining: _clock,
+          paperReminder: widget.package.hasPaper,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Continuer'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Rendre'),
-          ),
-        ],
       ),
     );
-    if (ok == true) await _submit(reason: 'eleve');
+    _reviewOpen = false;
+    if (!mounted || _submitting) return;
+    switch (choice) {
+      case SubmitCopy():
+        await _submit(reason: 'eleve');
+      case BackToCopy(:final index?):
+        final ctx = _questionKeys[questions[index].id]?.currentContext;
+        if (ctx != null && ctx.mounted) {
+          await Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 300),
+            alignment: 0.1,
+          );
+        }
+      case BackToCopy() || null:
+        break;
+    }
   }
+
+  String get _clock =>
+      '${_remaining ~/ 60}:${(_remaining % 60).toString().padLeft(2, '0')}';
 
   @override
   void dispose() {
     _ticker?.cancel();
     _network?.cancel();
     _lifecycle?.dispose();
+    _scroll.dispose();
     widget.lockdown.exit();
     widget.repo.saveLocal(a);
     super.dispose();
@@ -282,8 +305,6 @@ class _ExamPageState extends State<ExamPage> {
 
   @override
   Widget build(BuildContext context) {
-    final minutes = _remaining ~/ 60;
-    final seconds = (_remaining % 60).toString().padLeft(2, '0');
     final urgent = _remaining < 300;
     final scheme = Theme.of(context).colorScheme;
     Exercise? lastExercise;
@@ -324,7 +345,7 @@ class _ExamPageState extends State<ExamPage> {
                   const Icon(Icons.timer, size: 18),
                   const SizedBox(width: 4),
                   Text(
-                    '$minutes:$seconds',
+                    _clock,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontFeatures: [FontFeature.tabularFigures()],
@@ -355,18 +376,24 @@ class _ExamPageState extends State<ExamPage> {
             : Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
-                  child: ListView(
+                  // Colonne entière (pas de liste paresseuse) pour pouvoir
+                  // revenir sur une question depuis la relecture.
+                  child: SingleChildScrollView(
+                    controller: _scroll,
                     padding: const EdgeInsets.all(16),
-                    children: [
-                      ...children,
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        icon: const Icon(Icons.send),
-                        label: const Text('Rendre ma copie'),
-                        onPressed: _confirmSubmit,
-                      ),
-                      const SizedBox(height: 32),
-                    ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...children,
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          icon: const Icon(Icons.send),
+                          label: const Text('Rendre ma copie'),
+                          onPressed: _confirmSubmit,
+                        ),
+                        const SizedBox(height: 32),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -413,6 +440,7 @@ class _ExamPageState extends State<ExamPage> {
       points: q.points,
     );
     return Card(
+      key: _questionKeys.putIfAbsent(q.id!, GlobalKey.new),
       margin: const EdgeInsets.symmetric(vertical: 8),
       child: Padding(
         padding: const EdgeInsets.all(12),

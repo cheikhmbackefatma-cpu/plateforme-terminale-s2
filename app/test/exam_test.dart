@@ -153,8 +153,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Rendre ma copie'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Vous ne pourrez plus'), findsOneWidget);
-    await tester.tap(find.text('Rendre'));
+    expect(find.text('Relire ma copie'), findsOneWidget);
+    await tester.tap(find.text('Rendre définitivement'));
     await tester.pumpAndSettle();
     expect(find.text('Copie rendue'), findsOneWidget);
     final local = (await repo.localAttempts()).single;
