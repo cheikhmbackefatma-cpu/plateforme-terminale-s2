@@ -13,6 +13,7 @@ import '../../../domain/exercise.dart';
 import '../../../platform/lockdown.dart';
 import 'paper_capture_page.dart';
 import '../../widgets/math_text.dart';
+import '../../widgets/page_viewer.dart';
 import '../../widgets/question_input.dart';
 
 /// Passage d'une évaluation, entièrement hors ligne.
@@ -286,7 +287,13 @@ class _ExamPageState extends State<ExamPage> {
     final urgent = _remaining < 300;
     final scheme = Theme.of(context).colorScheme;
     Exercise? lastExercise;
-    final children = <Widget>[];
+    final children = <Widget>[
+      // Exercices déposés en PDF (sans question) : réponse sur papier.
+      for (final ex in widget.package.exercises)
+        if (ex.questions.isEmpty &&
+            (ex.statement.isNotEmpty || ex.images.isNotEmpty))
+          _statement(ex),
+    ];
     for (final (i, id) in a.questionOrder.indexed) {
       final q = _questions[id];
       if (q == null) continue;
@@ -375,15 +382,23 @@ class _ExamPageState extends State<ExamPage> {
         Text(e.title, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 4),
         MathText(e.statement),
-        for (final img in e.images)
-          if (widget.package.images[img] != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Image.memory(base64Decode(widget.package.images[img]!)),
-            ),
+        _pages(e),
       ],
     ),
   );
+
+  /// Pages d'énoncé (PDF) lues depuis le paquet hors ligne.
+  Widget _pages(Exercise e) {
+    final pages = [
+      for (final img in e.images)
+        if (widget.package.images[img] != null) widget.package.images[img]!,
+    ];
+    return StatementPages(
+      title: e.title,
+      count: pages.length,
+      load: (i) async => base64Decode(pages[i]),
+    );
+  }
 
   Widget _questionCard(int i, Question q) {
     final shuffled = widget.package.shuffle

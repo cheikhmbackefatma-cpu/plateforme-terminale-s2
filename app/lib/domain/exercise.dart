@@ -216,6 +216,10 @@ class Exercise {
 
   double get totalPoints => questions.fold(0, (s, q) => s + q.points);
 
+  /// Exercice déposé en PDF, sans question : l'élève le lit dans
+  /// l'application et rédige sa réponse sur papier.
+  bool get isPdfOnly => questions.isEmpty && images.isNotEmpty;
+
   factory Exercise.fromJson(Map<String, dynamic> j) => Exercise(
     id: j['id'] as String,
     chapterId: j['chapter_id'] as int,
@@ -249,7 +253,7 @@ class Exercise {
   /// Problèmes empêchant la publication, préfixés par le numéro de question.
   List<String> publishProblems() => [
     if (title.trim().isEmpty) 'Titre manquant',
-    if (questions.isEmpty) 'Aucune question',
+    if (questions.isEmpty && images.isEmpty) 'Aucune question ni énoncé PDF',
     for (final (i, q) in questions.indexed) ...[
       for (final p in q.problems()) 'Question ${i + 1} : $p',
       if (!q.verified) 'Question ${i + 1} : bonne réponse non vérifiée',

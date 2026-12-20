@@ -19,11 +19,16 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
   List<Chapter> _chapters = [];
   int? _chapterId;
   ExerciseStatus? _status;
+  bool _archives = false;
   late Future<List<ExerciseSummary>> _future = _fetch();
 
   Future<List<ExerciseSummary>> _fetch() async {
     _chapters = await widget.repo.chapters();
-    return widget.repo.list(chapterId: _chapterId, status: _status);
+    return widget.repo.list(
+      chapterId: _chapterId,
+      status: _status,
+      archived: _archives,
+    );
   }
 
   void _reload() => setState(() => _future = _fetch());
@@ -57,21 +62,33 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
     }
   }
 
+  Future<void> _setArchived(ExerciseSummary e, bool archived) async {
+    try {
+      await widget.repo.setArchived(e.id, archived);
+      if (mounted) {
+        showInfo(
+          context,
+          archived
+              ? '« ${e.title} » rangé dans les archives.'
+              : '« ${e.title} » remis dans la banque.',
+        );
+      }
+      _reload();
+    } catch (err) {
+      if (mounted) showError(context, err);
+    }
+  }
+
+  Future<void> _open(String route) async {
+    await context.push(route);
+    _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Banque d\'exercices'),
-        actions: [
-          TextButton.icon(
-            icon: const Icon(Icons.auto_awesome),
-            label: const Text('Créer un QCM avec une IA'),
-            onPressed: () async {
-              await context.push('/prof/exercices/import');
-              _reload();
-            },
-          ),
-        ],
+        title: Text(_archives ? 'Exercices archivés' : 'Banque d\'exercices'),
       ),
       body: FutureBuilder<List<ExerciseSummary>>(
         future: _future,
@@ -83,6 +100,25 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.library_books),
+                      label: Text('Banque'),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.inventory_2),
+                      label: Text('Archives'),
+                    ),
+                  ],
+                  selected: {_archives},
+                  onSelectionChanged: (s) {
+                    _archives = s.first;
+                    _reload();
+                  },
+                ),
                 DropdownMenu<int?>(
                   label: const Text('Chapitre'),
                   initialSelection: _chapterId,
@@ -134,18 +170,43 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
           return ListView(
             children: [
               filters,
+              if (!_archives)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.auto_awesome),
+                        label: const Text('Créer un QCM avec une IA'),
+                        onPressed: () => _open('/prof/exercices/import'),
+                      ),
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.picture_as_pdf),
+                        label: const Text('Déposer un exercice PDF'),
+                        onPressed: () => _open('/prof/exercices/pdf'),
+                      ),
+                    ],
+                  ),
+                ),
               if (list.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(32),
+                Padding(
+                  padding: const EdgeInsets.all(32),
                   child: Text(
-                    'Aucun exercice. Créez-en un à la main ou à partir d\'une IA.',
+                    _archives
+                        ? 'Aucun exercice archivé. Archivez les exercices déjà '
+                              'traités pour alléger la banque.'
+                        : 'Aucun exercice. Créez un QCM ou déposez un PDF.',
                     textAlign: TextAlign.center,
                   ),
                 ),
               for (final e in list)
                 ListTile(
                   leading: Icon(
-                    e.status == ExerciseStatus.publie
+                    e.isPdfOnly
+                        ? Icons.picture_as_pdf
+                        : e.status == ExerciseStatus.publie
                         ? Icons.check_circle
                         : Icons.edit_note,
                     color: e.status == ExerciseStatus.publie
@@ -156,35 +217,48 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
                   subtitle: Text(
                     [
                       _chapterTitle(e.chapterId),
-                      '${e.questionCount} question(s)',
+                      if (e.isPdfOnly)
+                        'PDF · ${e.pageCount} page(s)'
+                      else
+                        '${e.questionCount} question(s)',
                       ['Facile', 'Moyen', 'Difficile'][e.difficulty - 1],
                       if (e.status == ExerciseStatus.brouillon) 'brouillon',
                       if (!e.practice) 'évaluations seulement',
                       if (e.source == 'ia') 'IA',
                     ].join(' · '),
                   ),
-                  onTap: () async {
-                    await context.push('/prof/exercices/${e.id}');
-                    _reload();
-                  },
-                  trailing: IconButton(
-                    tooltip: 'Supprimer',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _delete(e),
+                  onTap: () => _open('/prof/exercices/${e.id}'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: e.archived
+                            ? 'Remettre dans la banque'
+                            : 'Archiver (exercice déjà traité)',
+                        icon: Icon(
+                          e.archived ? Icons.unarchive : Icons.archive_outlined,
+                        ),
+                        onPressed: () => _setArchived(e, !e.archived),
+                      ),
+                      IconButton(
+                        tooltip: 'Supprimer',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _delete(e),
+                      ),
+                    ],
                   ),
                 ),
             ],
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Nouvel exercice'),
-        onPressed: () async {
-          await context.push('/prof/exercices/nouveau');
-          _reload();
-        },
-      ),
+      floatingActionButton: _archives
+          ? null
+          : FloatingActionButton.extended(
+              icon: const Icon(Icons.add),
+              label: const Text('Nouvel exercice'),
+              onPressed: () => _open('/prof/exercices/nouveau'),
+            ),
     );
   }
 }
