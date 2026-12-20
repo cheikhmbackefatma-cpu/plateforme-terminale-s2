@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'exercise.dart';
 
@@ -8,6 +9,62 @@ import 'exercise.dart';
 ///    (ChatGPT, Gemini, Claude…), avec son exercice en texte ou en photo.
 /// 2. Le prof colle la réponse ; [parseAiResponse] la transforme en exercice brouillon.
 /// 3. Le prof relit et vérifie chaque bonne réponse avant de publier.
+///
+/// Mode avec API : la même consigne est envoyée à la fonction serveur
+/// generate-qcm (IA gratuite Gemini, clé gardée sur le serveur), avec la photo
+/// ou le PDF de l'énoncé. La réponse est lue par [parseAiResponse] de la même façon.
+
+/// Photo ou PDF joint à la demande faite à l'IA.
+class AiFile {
+  const AiFile({required this.name, required this.mimeType, required this.bytes});
+
+  final String name;
+  final String mimeType;
+  final Uint8List bytes;
+}
+
+/// La fonction serveur de l'IA n'est pas installée (clé absente) :
+/// le prof utilise le copier-coller.
+class AiNotConfiguredException implements Exception {
+  const AiNotConfiguredException();
+
+  @override
+  String toString() =>
+      'L\'IA n\'est pas encore installée sur le serveur. '
+      'Utilisez le copier-coller ci-dessous.';
+}
+
+/// Nombre de fichiers et taille totale acceptés par la fonction serveur.
+const maxAiFiles = 4;
+const maxAiBytes = 12 * 1024 * 1024;
+
+/// Type du fichier d'après son nom, ou null s'il n'est pas accepté par l'IA.
+String? aiMimeType(String fileName) =>
+    switch (fileName.split('.').last.toLowerCase()) {
+      'pdf' => 'application/pdf',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'heic' => 'image/heic',
+      'heif' => 'image/heif',
+      _ => null,
+    };
+
+/// Vérifie qu'un fichier de plus peut être joint. Renvoie un message d'erreur
+/// compréhensible, ou null si c'est possible.
+String? checkAiFile(List<AiFile> current, String name, int size) {
+  if (aiMimeType(name) == null) {
+    return 'Fichier non pris en charge : choisissez une photo ou un PDF.';
+  }
+  if (current.length >= maxAiFiles) {
+    return 'Joignez au plus $maxAiFiles fichiers.';
+  }
+  final total = current.fold<int>(0, (t, f) => t + f.bytes.length) + size;
+  if (total > maxAiBytes) {
+    return 'Fichiers trop lourds (12 Mo au plus en tout).';
+  }
+  return null;
+}
 
 String buildAiPrompt({
   required String exercise,

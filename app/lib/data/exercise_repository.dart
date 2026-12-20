@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/ai_import.dart';
 import '../domain/exercise.dart';
 
 class ExerciseSummary {
@@ -113,4 +115,34 @@ class ExerciseRepository {
 
   Future<Uint8List> image(String path) async =>
       _imageCache[path] ??= await _client.storage.from(bucket).download(path);
+
+  /// Demande à l'IA du serveur (fonction generate-qcm) de produire le QCM.
+  /// Renvoie le texte JSON de l'IA, à lire avec [parseAiResponse].
+  /// Lève [AiNotConfiguredException] si la clé de l'IA n'est pas installée.
+  Future<String> generateWithAi(String prompt, List<AiFile> files) async {
+    try {
+      final res = await _client.functions.invoke(
+        'generate-qcm',
+        body: {
+          'prompt': prompt,
+          'files': [
+            for (final f in files)
+              {'mime_type': f.mimeType, 'data': base64Encode(f.bytes)},
+          ],
+        },
+      );
+      final data = res.data;
+      final text = data is Map ? data['text'] : null;
+      if (text is! String || text.trim().isEmpty) {
+        throw const FormatException('L\'IA n\'a rien renvoyé. Réessayez.');
+      }
+      return text;
+    } on FunctionException catch (e) {
+      // 404 : fonction pas encore déployée ; 501 : clé absente.
+      if (e.status == 404 || e.status == 501) {
+        throw const AiNotConfiguredException();
+      }
+      rethrow;
+    }
+  }
 }
