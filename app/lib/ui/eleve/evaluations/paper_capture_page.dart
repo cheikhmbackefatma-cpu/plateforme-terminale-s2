@@ -1,4 +1,5 @@
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/evaluation_repository.dart';
 import '../../../domain/attempt.dart';
 import '../../../domain/paper.dart';
+import '../../../domain/pdf_pages.dart';
 import '../../widgets/common.dart';
 
 /// Photos de la copie papier (raisonnement d'une étude de fonction), sans internet.
@@ -32,6 +34,8 @@ class PaperCapturePage extends StatefulWidget {
 class _PaperCapturePageState extends State<PaperCapturePage> {
   final _pages = <Uint8List>[];
   bool _busy = false;
+
+  static const _maxPages = 20;
 
   bool get _mobileScanner =>
       !kIsWeb &&
@@ -72,6 +76,40 @@ class _PaperCapturePageState extends State<PaperCapturePage> {
         ? [?await picker.pickImage(source: ImageSource.camera)]
         : await picker.pickMultiImage();
     if (files.isNotEmpty) await _addAll(files);
+  }
+
+  /// Copie déjà en PDF (scannée ou écrite sur ordinateur) : chaque page est
+  /// traitée comme une photo, puis le tout repasse dans le PDF léger habituel.
+  Future<void> _pickPdf() async {
+    final file = (await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    )).firstOrNull;
+    if (file == null) return;
+    setState(() => _busy = true);
+    try {
+      final room = _maxPages - _pages.length;
+      if (room <= 0) {
+        throw FormatException('$_maxPages pages au maximum');
+      }
+      final pages = await pdfToPageImages(
+        await file.readAsBytes(),
+        maxPages: room,
+      );
+      if (pages.isEmpty) throw const FormatException('PDF vide ou illisible');
+      for (final page in pages) {
+        final enhanced = await compute(enhancePage, page);
+        if (!mounted) return;
+        setState(() => _pages.add(enhanced));
+      }
+      if (mounted && pages.length >= room) {
+        showInfo(context, 'Seules les $_maxPages premières pages sont gardées');
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _finish() async {
@@ -139,7 +177,7 @@ class _PaperCapturePageState extends State<PaperCapturePage> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          title: const Text('Photographier ma copie'),
+          title: const Text('Envoyer ma copie'),
           actions: [
             TextButton(
               onPressed: _busy ? null : _skip,
@@ -152,7 +190,8 @@ class _PaperCapturePageState extends State<PaperCapturePage> {
           children: [
             const Text(
               'Photographiez toutes les pages de votre raisonnement, dans '
-              'l\'ordre, à plat et bien éclairées. Internet n\'est pas nécessaire.',
+              'l\'ordre, à plat et bien éclairées, ou joignez votre copie en '
+              'PDF. Internet n\'est pas nécessaire.',
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -175,6 +214,11 @@ class _PaperCapturePageState extends State<PaperCapturePage> {
                   icon: const Icon(Icons.photo_library),
                   label: const Text('Choisir des photos'),
                   onPressed: _busy ? null : () => _pick(ImageSource.gallery),
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('Joindre un PDF'),
+                  onPressed: _busy ? null : _pickPdf,
                 ),
               ],
             ),

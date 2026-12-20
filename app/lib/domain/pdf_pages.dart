@@ -11,11 +11,14 @@ const maxPdfPages = 10;
 /// Les pages deviennent des images ordinaires de l'exercice : elles passent
 /// ainsi dans le paquet d'évaluation chiffré (mode hors ligne) et s'affichent
 /// partout, y compris dans Safari sur iPhone, sans lecteur PDF.
-Future<List<Uint8List>> pdfToPageImages(Uint8List pdf) async {
+Future<List<Uint8List>> pdfToPageImages(
+  Uint8List pdf, {
+  int maxPages = maxPdfPages,
+}) async {
   final pages = <Uint8List>[];
   await for (final page in Printing.raster(pdf, dpi: 130)) {
     pages.add(pageToJpeg(page.pixels, page.width, page.height));
-    if (pages.length >= maxPdfPages) break;
+    if (pages.length >= maxPages) break;
   }
   return pages;
 }

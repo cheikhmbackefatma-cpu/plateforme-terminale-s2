@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:printing/printing.dart';
 
 import '../../../data/evaluation_repository.dart';
 import '../../../domain/exercise.dart';
@@ -138,10 +139,14 @@ class PaperFeedback extends StatelessWidget {
   final EvaluationRepository repo;
   final String attemptId;
 
-  Future<(AttemptRow, EvaluationInfo)?> _load() async {
+  Future<(AttemptRow, EvaluationInfo, String?)?> _load() async {
     final a = await repo.attempt(attemptId);
     if (a.paperStatus != 'corrigee') return null;
-    return (a, await repo.get(a.evaluationId));
+    return (
+      a,
+      await repo.get(a.evaluationId),
+      await repo.correctedCopyPath(a.id),
+    );
   }
 
   @override
@@ -151,7 +156,7 @@ class PaperFeedback extends StatelessWidget {
       builder: (context, snap) {
         final data = snap.data;
         if (data == null) return const SizedBox.shrink();
-        final (a, e) = data;
+        final (a, e, correctedPath) = data;
         final theme = Theme.of(context);
         return Card(
           margin: const EdgeInsets.symmetric(vertical: 8),
@@ -189,11 +194,57 @@ class PaperFeedback extends StatelessWidget {
                     style: const TextStyle(fontStyle: FontStyle.italic),
                   ),
                 ],
+                if (correctedPath != null) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    icon: const Icon(Icons.picture_as_pdf),
+                    label: const Text('Voir ma copie corrigée'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CorrectedCopyPage(
+                          repo: repo,
+                          path: correctedPath,
+                          title: e.title,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Copie annotée par le prof, que l'élève peut lire et enregistrer.
+class CorrectedCopyPage extends StatelessWidget {
+  const CorrectedCopyPage({
+    super.key,
+    required this.repo,
+    required this.path,
+    required this.title,
+  });
+
+  final EvaluationRepository repo;
+  final String path;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ma copie corrigée')),
+      body: PdfPreview(
+        build: (_) => repo.paperPdf(path),
+        allowPrinting: true,
+        allowSharing: true,
+        canChangePageFormat: false,
+        canChangeOrientation: false,
+        canDebug: false,
+        pdfFileName: 'copie-corrigee-$title.pdf',
+      ),
     );
   }
 }
