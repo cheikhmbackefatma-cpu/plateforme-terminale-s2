@@ -224,6 +224,7 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
           ),
           if (c != null)
             TextButton.icon(
+              style: appBarButtonStyle(context),
               onPressed: _addList,
               icon: const Icon(Icons.playlist_add),
               label: const Text('Ajouter une liste'),
