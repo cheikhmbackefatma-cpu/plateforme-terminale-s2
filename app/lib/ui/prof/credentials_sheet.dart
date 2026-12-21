@@ -29,7 +29,7 @@ class Credentials {
 
   String get message =>
       'Bonjour ${fullName.split(' ').first}, ton compte sur l\'application '
-      'Maths Terminale S2 est prêt.\n'
+      'BacEnPoche (maths Terminale S2) est prêt.\n'
       'Identifiant : $displayIdentifier\n'
       'Mot de passe provisoire : $password\n'
       'Tu choisiras ton propre mot de passe à la première connexion.';
@@ -47,7 +47,7 @@ class Credentials {
   Uri? get emailUri => parsed != null && !parsed!.isPhone
       ? Uri.parse(
           'mailto:${parsed!.email}'
-          '?subject=${Uri.encodeComponent('Ton compte Maths Terminale S2')}'
+          '?subject=${Uri.encodeComponent('Ton compte BacEnPoche')}'
           '&body=${Uri.encodeComponent(message)}',
         )
       : null;
@@ -111,7 +111,7 @@ class SendCredentialsButtons extends StatelessWidget {
 /// Liste lisible de tous les identifiants (une ligne par élève), à coller dans
 /// WhatsApp, un SMS ou un tableur.
 String credentialsListText(List<Credentials> list) => [
-  'Identifiants Maths Terminale S2 (mot de passe provisoire, à changer à la '
+  'Identifiants BacEnPoche (mot de passe provisoire, à changer à la '
       'première connexion) :',
   for (final c in list)
     '${c.fullName} : ${c.displayIdentifier} / ${c.password}',

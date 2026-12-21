@@ -9,7 +9,7 @@ import '../../../platform/lockdown.dart';
 const installInstructions =
     'Dans Safari, touchez le bouton Partager (carré avec une flèche), puis '
     '« Sur l\'écran d\'accueil », puis « Ajouter ». Fermez Safari et ouvrez '
-    'l\'icône « Plateforme S2 » qui vient d\'apparaître.';
+    'l\'icône « BacEnPoche » qui vient d\'apparaître.';
 
 /// Vérifications avant une évaluation notée : internet coupé, consignes de
 /// verrouillage de l'écran, règle en cas d'incident.

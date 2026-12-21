@@ -1,4 +1,4 @@
-# Plateforme d'évaluation – Maths Terminale S2 (bac sénégalais)
+# BacEnPoche – Maths Terminale S2 (bac sénégalais)
 
 Une seule base de code **Flutter** pour les apps élèves (Android, iPhone, Windows)
 et le site web du prof, avec **Supabase** (palier gratuit) comme backend.
@@ -70,7 +70,7 @@ installé sur l'écran d'accueil. Le même site sert d'espace au prof.
 - Adresse : `https://cheikhmbackefatma-cpu.github.io/plateforme-terminale-s2/`
   (GitHub Pages, mis à jour automatiquement à chaque envoi sur `main`).
 - L'élève l'ouvre dans **Safari**, touche **Partager → Sur l'écran d'accueil → Ajouter**,
-  puis ouvre l'icône « Plateforme S2 ». Une épreuve ne peut commencer que depuis cette icône.
+  puis ouvre l'icône « BacEnPoche ». Une épreuve ne peut commencer que depuis cette icône.
 - Protections gardées : **mode avion exigé** (le site s'ouvre sans internet grâce à
   `web/sw.js`), clé d'accès, chrono, notation sur le serveur, **chaque sortie de la page
   signalée** au prof, réouverture de l'épreuve signalée, photos de la copie par l'appareil

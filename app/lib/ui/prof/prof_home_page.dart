@@ -9,6 +9,7 @@ import '../eleve/evaluations/evaluations_section.dart' show formatDate;
 import '../suivi/note_style.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
+import '../widgets/marque.dart';
 
 typedef _Data = ({List<SchoolClass> classes, ProfDashboard board, int drafts});
 
@@ -111,6 +112,9 @@ class _ProfHomePageState extends State<ProfHomePage> {
         return Scaffold(
           appBar: AppBar(
             toolbarHeight: 64,
+            leading: const Center(child: LogoBacEnPoche(size: 48, onBlue: true)),
+            leadingWidth: 64,
+            titleSpacing: 4,
             title: TwoLineTitle(
               'Espace prof',
               d == null

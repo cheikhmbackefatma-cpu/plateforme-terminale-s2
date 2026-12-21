@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Plateforme d'évaluation de mathématiques, Terminale S2.">
+  <meta name="description" content="BacEnPoche : évaluations de mathématiques, Terminale S2.">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -36,13 +36,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Plateforme S2">
+  <meta name="apple-mobile-web-app-title" content="BacEnPoche">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Plateforme S2</title>
+  <title>BacEnPoche</title>
   <link rel="manifest" href="manifest.json">
   <!-- pdf.js hébergé avec l'app (affichage des copies PDF), sans dépendre d'un CDN. -->
   <script>window.dartPdfJsBaseUrl = new URL("pdfjs/", document.baseURI).href;</script>
@@ -58,21 +58,23 @@
   -->
   <!-- Écran de chargement, visible tout de suite même avec une connexion lente. -->
   <div id="chargement">
-    <div class="logo">&Sigma;</div>
+    <div class="logo">Bac<br>En<br>Poche</div>
     <div class="titre">Maths Terminale S2</div>
     <div class="roue"></div>
     <div id="chargement-texte">Chargement… (la première ouverture peut prendre une minute)</div>
   </div>
   <style>
     #chargement { position: fixed; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 12px; background: #f5faf5;
-      font-family: -apple-system, system-ui, sans-serif; color: #1b3a26; text-align: center;
+      align-items: center; justify-content: center; gap: 12px; background: #fff;
+      font-family: -apple-system, system-ui, sans-serif; color: #1b2440; text-align: center;
       padding: 24px; z-index: 10; }
-    #chargement .logo { font-size: 56px; font-weight: bold; color: #2e6b45; }
+    #chargement .logo { width: 128px; height: 128px; box-sizing: border-box;
+      display: flex; align-items: center; justify-content: center; border-radius: 28px;
+      font-size: 34px; line-height: 1; font-weight: bold; background: #3557a7; color: #fff; }
     #chargement .titre { font-size: 22px; }
-    #chargement-texte { font-size: 14px; color: #4a5a50; max-width: 320px; }
+    #chargement-texte { font-size: 14px; color: #666; max-width: 320px; }
     #chargement .roue { width: 32px; height: 32px; border-radius: 50%;
-      border: 4px solid #cfe3d5; border-top-color: #2e6b45; animation: tourne 1s linear infinite; }
+      border: 4px solid #dce4f9; border-top-color: #3557a7; animation: tourne 1s linear infinite; }
     @keyframes tourne { to { transform: rotate(360deg); } }
   </style>
   <script>

@@ -10,6 +10,7 @@ import '../../platform/lockdown.dart';
 import '../../services.dart';
 import '../suivi/progress_chart.dart';
 import '../widgets/maquette.dart';
+import '../widgets/marque.dart';
 import 'evaluations/evaluations_section.dart';
 import 'evaluations/pre_exam_page.dart' show installInstructions;
 import 'sign_out.dart';
@@ -105,6 +106,9 @@ class _EleveHomePageState extends State<EleveHomePage> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,
+        leading: const Center(child: LogoBacEnPoche(size: 48, onBlue: true)),
+        leadingWidth: 64,
+        titleSpacing: 4,
         title: TwoLineTitle(
           'Bonjour ${profile.fullName.split(' ').first}',
           [for (final c in _classes ?? const <SchoolClass>[]) c.name]
@@ -130,7 +134,7 @@ class _EleveHomePageState extends State<EleveHomePage> {
             const InfoCard(
               icon: Icons.add_to_home_screen,
               color: maquetteTint,
-              title: 'Installez la plateforme sur votre iPhone',
+              title: 'Installez $appName sur votre iPhone',
               subtitle: installInstructions,
             ),
           SyncBanner(sync: s.sync),

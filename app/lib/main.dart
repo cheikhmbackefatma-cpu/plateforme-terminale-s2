@@ -20,6 +20,7 @@ import 'platform/push.dart';
 import 'router.dart';
 import 'services.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/marque.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -77,7 +78,7 @@ class _PlateformeAppState extends State<PlateformeApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Maths Terminale S2',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       routerConfig: _router,

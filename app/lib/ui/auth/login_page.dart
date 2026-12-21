@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/identifiant.dart';
 import '../../data/auth_repository.dart';
 import '../widgets/common.dart';
+import '../widgets/marque.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.auth});
@@ -50,12 +51,8 @@ class _LoginPageState extends State<LoginPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                Icons.functions,
-                size: 56,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 8),
+              const Center(child: LogoBacEnPoche()),
+              const SizedBox(height: 16),
               Text(
                 'Maths Terminale S2',
                 textAlign: TextAlign.center,
