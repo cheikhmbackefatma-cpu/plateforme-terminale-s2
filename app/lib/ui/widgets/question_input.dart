@@ -87,8 +87,13 @@ class QuestionInput extends StatelessWidget {
         );
       case QuestionType.numerique:
       case QuestionType.courte:
+        // Clé stable : l'écran d'évaluation reconstruit la question à chaque
+        // seconde (chrono) et à chaque frappe. Une clé liée à l'objet
+        // recréerait le champ, ce qui ferme le clavier : l'élève ne pouvait
+        // plus écrire. On garde donc le même champ tant que c'est la même
+        // question.
         return _TextAnswer(
-          key: ValueKey(q),
+          key: ValueKey(q.id ?? identityHashCode(q)),
           initial: response as String? ?? '',
           numeric: q.type == QuestionType.numerique,
           unit: q.unit,
