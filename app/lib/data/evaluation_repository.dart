@@ -179,6 +179,51 @@ class AttemptRow {
   );
 }
 
+/// Copie renvoyée par le prof pour que l'élève continue son devoir.
+class ReopenInfo {
+  const ReopenInfo({
+    required this.attemptId,
+    required this.count,
+    required this.open,
+    this.minutes,
+    this.reopenedAt,
+  });
+
+  final String attemptId;
+
+  /// Nombre de renvois (le numéro du dernier).
+  final int count;
+
+  /// Renvoyée et pas encore rendue à nouveau.
+  final bool open;
+  final int? minutes;
+  final DateTime? reopenedAt;
+
+  /// L'appareil n'a pas encore repris ce renvoi.
+  bool pendingFor(LocalAttempt? local) =>
+      open && (local == null || local.reopenRound < count);
+
+  static const columns =
+      'id, reopen_count, reopen_open, reopen_minutes, reopened_at';
+
+  factory ReopenInfo.fromJson(Map<String, dynamic> j) => ReopenInfo(
+    attemptId: j['id'] as String,
+    count: j['reopen_count'] as int? ?? 0,
+    open: j['reopen_open'] as bool? ?? false,
+    minutes: j['reopen_minutes'] as int?,
+    reopenedAt: j['reopened_at'] == null
+        ? null
+        : DateTime.parse(j['reopened_at'] as String).toLocal(),
+  );
+}
+
+/// Temps proposé au prof pour une copie renvoyée : ce qui restait à l'élève
+/// quand il a rendu, au moins 5 minutes.
+int suggestedReopenMinutes(int durationMinutes, int elapsedSeconds) {
+  final left = (durationMinutes * 60 - elapsedSeconds) / 60;
+  return left.ceil().clamp(5, 600);
+}
+
 /// Ligne du corrigé d'une copie.
 class CorrectionRow {
   CorrectionRow(this.question, this.response, this.correct);
@@ -407,6 +452,76 @@ class EvaluationRepository {
     if (evaluationId != null) q = q.eq('evaluation_id', evaluationId);
     final rows = await q.order('submitted_at');
     return rows.map(AttemptRow.fromJson).toList();
+  }
+
+  /// Renvois de copies (vide si la base n'a pas encore la mise à jour SQL).
+  /// Côté élève, la dernière liste est gardée pour l'ouvrir hors ligne.
+  Future<Map<String, ReopenInfo>> reopenInfos({String? evaluationId}) async {
+    try {
+      var q = _client.from('attempts').select(ReopenInfo.columns);
+      if (evaluationId != null) q = q.eq('evaluation_id', evaluationId);
+      final rows = await q;
+      if (evaluationId == null) {
+        await _store.write(_reopenKey, jsonEncode(rows));
+      }
+      return {for (final r in rows.map(ReopenInfo.fromJson)) r.attemptId: r};
+    } catch (_) {
+      if (evaluationId != null) return {};
+      final cached = await _store.read(_reopenKey);
+      if (cached == null) return {};
+      return {
+        for (final r in (jsonDecode(cached) as List).map(
+          (r) => ReopenInfo.fromJson(r as Map<String, dynamic>),
+        ))
+          r.attemptId: r,
+      };
+    }
+  }
+
+  static const _reopenKey = 'reopens';
+
+  /// Le prof renvoie la copie à l'élève avec [minutes] minutes.
+  Future<void> reopen(String attemptId, int minutes) => _client.rpc(
+    'reopen_attempt',
+    params: {'p_attempt_id': attemptId, 'p_minutes': minutes},
+  );
+
+  Future<void> cancelReopen(String attemptId) =>
+      _client.rpc('cancel_reopen', params: {'p_attempt_id': attemptId});
+
+  /// Copie renvoyée absente de l'appareil (autre téléphone, réinstallation) :
+  /// on la reconstruit depuis le serveur, avant de couper internet.
+  Future<LocalAttempt> fetchServerCopy(
+    String attemptId,
+    int durationMinutes,
+  ) async {
+    final r = await _client
+        .from('attempts')
+        .select(
+          'id, evaluation_id, started_at, submitted_at, elapsed_seconds, '
+          'responses, incidents, submit_reason, paper_path, paper_pages',
+        )
+        .eq('id', attemptId)
+        .single();
+    return LocalAttempt(
+      id: r['id'] as String,
+      evaluationId: r['evaluation_id'] as String,
+      startedAt: DateTime.parse(r['started_at'] as String).toLocal(),
+      durationMinutes: durationMinutes,
+      // L'ordre est rebâti au premier passage, avec le paquet ouvert.
+      questionOrder: <String>[],
+      responses: decodeResponses(r['responses'] as Map<String, dynamic>? ?? {}),
+      incidents: [
+        for (final i in r['incidents'] as List? ?? [])
+          Incident.fromJson(i as Map<String, dynamic>),
+      ],
+      elapsedSeconds: r['elapsed_seconds'] as int? ?? 0,
+      submittedAt: DateTime.parse(r['submitted_at'] as String).toLocal(),
+      submitReason: r['submit_reason'] as String? ?? 'eleve',
+      status: AttemptStatus.envoyee,
+      paperPages: r['paper_path'] == null ? null : r['paper_pages'] as int?,
+      paperUploaded: r['paper_path'] != null,
+    );
   }
 
   Future<List<CorrectionRow>> correction(String attemptId) async {

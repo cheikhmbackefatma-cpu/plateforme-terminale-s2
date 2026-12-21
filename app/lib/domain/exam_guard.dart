@@ -97,6 +97,8 @@ String incidentLabel(Incident i) => switch (i.type) {
   'sortie' => 'Sortie de l\'application pendant ${i.seconds} s',
   'verrouillage' => 'Verrouillage de l\'écran désactivé',
   'reprise' => 'Épreuve fermée puis rouverte',
+  'rouverte' =>
+    'Copie renvoyée par le professeur (${i.seconds ~/ 60} min accordées)',
   'web' => webAttemptLabel,
   _ => i.type,
 };

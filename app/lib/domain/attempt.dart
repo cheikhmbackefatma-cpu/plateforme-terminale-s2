@@ -46,6 +46,9 @@ class LocalAttempt {
     this.paperPages,
     this.paperCapturedAt,
     this.paperUploaded = false,
+    this.reopenRound = 0,
+    this.bonusSeconds = 0,
+    this.clockStart,
   }) : responses = responses ?? {},
        incidents = incidents ?? [];
 
@@ -79,17 +82,42 @@ class LocalAttempt {
 
   bool get paperPending => paperPages != null && !paperUploaded;
 
+  /// Copie renvoyée par le prof : numéro du renvoi repris (0 = jamais),
+  /// temps ajouté (ou retiré) à la durée, et nouveau départ de l'horloge murale.
+  int reopenRound;
+  int bonusSeconds;
+  DateTime? clockStart;
+
+  /// Reprise d'une copie renvoyée par le prof : l'élève retrouve ses réponses
+  /// et dispose exactement de [minutes] minutes à partir de maintenant.
+  void reopen({
+    required int round,
+    required int minutes,
+    required DateTime now,
+  }) {
+    status = AttemptStatus.enCours;
+    submittedAt = null;
+    note20 = null;
+    autoScore = null;
+    autoTotal = null;
+    syncError = null;
+    reopenRound = round;
+    clockStart = now.subtract(Duration(seconds: elapsedSeconds));
+    bonusSeconds = elapsedSeconds + minutes * 60 - durationMinutes * 60;
+    incidents.add(Incident('rouverte', now, seconds: minutes * 60));
+  }
+
   /// Délai entre la fin de l'épreuve et la prise des photos, montré au prof.
   int? get paperDelaySeconds => paperCapturedAt == null || submittedAt == null
       ? null
       : paperCapturedAt!.difference(submittedAt!).inSeconds;
 
-  int get durationSeconds => durationMinutes * 60;
+  int get durationSeconds => durationMinutes * 60 + bonusSeconds;
 
   /// Secondes restantes : on garde le plus grand des deux temps écoulés
   /// (horloge murale et chronomètre de l'app).
   int remainingSeconds(DateTime now) {
-    final wall = now.difference(startedAt).inSeconds;
+    final wall = now.difference(clockStart ?? startedAt).inSeconds;
     final used = max(wall, elapsedSeconds);
     return max(0, durationSeconds - used);
   }
@@ -113,6 +141,9 @@ class LocalAttempt {
     'paper_pages': paperPages,
     'paper_captured_at': paperCapturedAt?.toUtc().toIso8601String(),
     'paper_uploaded': paperUploaded,
+    'reopen_round': reopenRound,
+    'bonus_seconds': bonusSeconds,
+    'clock_start': clockStart?.toUtc().toIso8601String(),
   };
 
   factory LocalAttempt.fromJson(Map<String, dynamic> j) => LocalAttempt(
@@ -141,6 +172,11 @@ class LocalAttempt {
         ? null
         : DateTime.parse(j['paper_captured_at'] as String),
     paperUploaded: j['paper_uploaded'] as bool? ?? false,
+    reopenRound: j['reopen_round'] as int? ?? 0,
+    bonusSeconds: j['bonus_seconds'] as int? ?? 0,
+    clockStart: j['clock_start'] == null
+        ? null
+        : DateTime.parse(j['clock_start'] as String),
   );
 
   /// Données envoyées au serveur (fonction submit_attempt).
@@ -153,6 +189,7 @@ class LocalAttempt {
     'responses': encodeResponses(responses),
     'incidents': incidents.map((i) => i.toJson()).toList(),
     'submit_reason': submitReason,
+    if (reopenRound > 0) 'reopen_round': reopenRound,
   };
 }
 
