@@ -6,8 +6,12 @@ import 'domain/attempt.dart';
 import 'domain/evaluation_package.dart';
 import 'domain/exercise.dart';
 import 'services.dart';
+import 'ui/app_shell.dart';
 import 'ui/auth/login_page.dart';
 import 'ui/auth/password_pages.dart';
+import 'ui/bacsen/bac_editor_page.dart';
+import 'ui/bacsen/bac_paper_page.dart';
+import 'ui/bacsen/bacsen_page.dart';
 import 'ui/eleve/eleve_home_page.dart';
 import 'ui/eleve/entrainement/practice_pages.dart';
 import 'ui/eleve/evaluations/correction_page.dart';
@@ -21,6 +25,7 @@ import 'ui/prof/evaluations/evaluation_editor_page.dart';
 import 'ui/prof/evaluations/evaluations_page.dart';
 import 'ui/prof/evaluations/paper_grading_page.dart';
 import 'ui/prof/suivi/tracking_page.dart';
+import 'ui/eleve/profil_page.dart';
 import 'ui/eleve/suivi_page.dart';
 import 'ui/prof/exercices/ai_import_page.dart';
 import 'ui/prof/exercices/exercise_bank_page.dart';
@@ -40,7 +45,9 @@ String? redirectFor({
   required bool? isProf,
 }) {
   if (!signedIn) return _publicRoutes.contains(location) ? null : '/connexion';
-  if (loading || isProf == null) {
+  // Un simple rafraîchissement (jeton renouvelé, mot de passe changé) ne fait
+  // pas quitter l'écran en cours : on n'attend que si le profil est inconnu.
+  if (isProf == null) {
     return location == '/chargement' ? null : '/chargement';
   }
   if (recovering) {
@@ -58,7 +65,26 @@ typedef DraftArgs = ({Exercise exercise, List<String> warnings});
 
 GoRouter buildRouter(AppServices s) {
   final session = s.session;
+  // Épreuve, corrections, éditeurs : par-dessus le menu du bas, en plein écran.
+  final root = GlobalKey<NavigatorState>();
+
+  // Onglet du menu : on passe de l'un à l'autre sans animation.
+  GoRouterPageBuilder tab(Widget Function(BuildContext) build) =>
+      (context, state) =>
+          NoTransitionPage(key: state.pageKey, child: build(context));
+
+  GoRoute bacPaper([List<RouteBase> routes = const []]) => GoRoute(
+    path: ':id',
+    builder: (_, state) => BacPaperPage(
+      repo: s.bac,
+      id: state.pathParameters['id']!,
+      correctionFirst: state.uri.queryParameters['partie'] == 'correction',
+    ),
+    routes: routes,
+  );
+
   return GoRouter(
+    navigatorKey: root,
     initialLocation: '/chargement',
     refreshListenable: session,
     redirect: (context, state) => redirectFor(
@@ -85,73 +111,174 @@ GoRouter buildRouter(AppServices s) {
         path: '/nouveau-mot-de-passe',
         builder: (_, _) => NewPasswordPage(session: session),
       ),
-      GoRoute(
-        path: '/eleve',
-        builder: (_, _) => EleveHomePage(services: s),
+      ShellRoute(
+        builder: (_, state, child) =>
+            AppShell(tabs: eleveTabs, location: state.uri.path, child: child),
         routes: [
           GoRoute(
-            path: 'entrainement',
-            builder: (_, _) => PracticeHomePage(repo: s.exercises),
+            path: '/eleve',
+            pageBuilder: tab((_) => EleveHomePage(services: s)),
+            routes: [
+              GoRoute(
+                path: 'exercice/:id',
+                parentNavigatorKey: root,
+                builder: (_, state) => PracticeExercisePage(
+                  repo: s.exercises,
+                  exerciseId: state.pathParameters['id']!,
+                ),
+              ),
+              GoRoute(
+                path: 'preparation',
+                parentNavigatorKey: root,
+                builder: (_, state) =>
+                    PreExamPage(evaluation: state.extra as EvaluationInfo),
+              ),
+              GoRoute(
+                path: 'epreuve',
+                parentNavigatorKey: root,
+                builder: (_, state) {
+                  final args = state.extra as ExamArgs;
+                  return ExamPage(
+                    repo: s.evaluations,
+                    package: args.package,
+                    attempt: args.attempt,
+                    studentName: s.session.profile?.fullName ?? '',
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'corrige/:id',
+                parentNavigatorKey: root,
+                builder: (_, state) => CorrectionPage(
+                  repo: s.evaluations,
+                  attemptId: state.pathParameters['id']!,
+                ),
+              ),
+              GoRoute(
+                path: 'mot-de-passe',
+                parentNavigatorKey: root,
+                builder: (_, _) => ChangePasswordPage(auth: session.auth),
+              ),
+            ],
           ),
           GoRoute(
-            path: 'suivi',
-            builder: (_, _) => MyProgressPage(
-              repo: s.tracking,
-              studentId: session.profile!.id,
-              studentName: session.profile!.fullName,
+            path: '/eleve/bacsen',
+            pageBuilder: tab((_) => BacsenPage(repo: s.bac)),
+            routes: [bacPaper()],
+          ),
+          GoRoute(
+            path: '/eleve/entrainement',
+            pageBuilder: tab((_) => PracticeHomePage(repo: s.exercises)),
+          ),
+          GoRoute(
+            path: '/eleve/suivi',
+            pageBuilder: tab(
+              (_) => MyProgressPage(
+                repo: s.tracking,
+                studentId: session.profile!.id,
+                studentName: session.profile!.fullName,
+              ),
             ),
           ),
           GoRoute(
-            path: 'exercice/:id',
-            builder: (_, state) => PracticeExercisePage(
-              repo: s.exercises,
-              exerciseId: state.pathParameters['id']!,
-            ),
-          ),
-          GoRoute(
-            path: 'preparation',
-            builder: (_, state) =>
-                PreExamPage(evaluation: state.extra as EvaluationInfo),
-          ),
-          GoRoute(
-            path: 'epreuve',
-            builder: (_, state) {
-              final args = state.extra as ExamArgs;
-              return ExamPage(
-                repo: s.evaluations,
-                package: args.package,
-                attempt: args.attempt,
-                studentName: s.session.profile?.fullName ?? '',
-              );
-            },
-          ),
-          GoRoute(
-            path: 'corrige/:id',
-            builder: (_, state) => CorrectionPage(
-              repo: s.evaluations,
-              attemptId: state.pathParameters['id']!,
-            ),
+            path: '/eleve/profil',
+            pageBuilder: tab((_) => ProfilPage(services: s)),
           ),
         ],
       ),
-      GoRoute(
-        path: '/prof',
-        builder: (_, _) => ProfHomePage(session: session, classes: s.classes),
+      ShellRoute(
+        builder: (_, state, child) =>
+            AppShell(tabs: profTabs, location: state.uri.path, child: child),
         routes: [
           GoRoute(
-            path: 'exercices',
-            builder: (_, _) => ExerciseBankPage(repo: s.exercises),
+            path: '/prof',
+            pageBuilder: tab((_) => ProfHomePage(services: s)),
+            routes: [
+              GoRoute(
+                path: 'copie/:id',
+                parentNavigatorKey: root,
+                builder: (_, state) => CorrectionPage(
+                  repo: s.evaluations,
+                  attemptId: state.pathParameters['id']!,
+                  title: 'Copie',
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'papier',
+                    parentNavigatorKey: root,
+                    builder: (_, state) => PaperGradingPage(
+                      repo: s.evaluations,
+                      attemptId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: 'eleves',
+                parentNavigatorKey: root,
+                builder: (_, _) => StudentsPage(classes: s.classes),
+              ),
+              GoRoute(
+                path: 'connectivite',
+                parentNavigatorKey: root,
+                builder: (_, _) => ConnectivityPage(classes: s.classes),
+              ),
+              GoRoute(
+                path: 'classe/:id',
+                parentNavigatorKey: root,
+                builder: (_, state) => ClassDetailPage(
+                  classId: state.pathParameters['id']!,
+                  classes: s.classes,
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/prof/evaluations',
+            pageBuilder: tab((_) => EvaluationsPage(repo: s.evaluations)),
+            routes: [
+              GoRoute(
+                path: ':id',
+                parentNavigatorKey: root,
+                builder: (_, state) {
+                  final id = state.pathParameters['id']!;
+                  return EvaluationEditorPage(
+                    repo: s.evaluations,
+                    exercises: s.exercises,
+                    classes: s.classes,
+                    evaluationId: id == 'nouveau' ? null : id,
+                  );
+                },
+                routes: [
+                  GoRoute(
+                    path: 'copies',
+                    parentNavigatorKey: root,
+                    builder: (_, state) => AttemptsPage(
+                      repo: s.evaluations,
+                      evaluationId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/prof/exercices',
+            pageBuilder: tab((_) => ExerciseBankPage(repo: s.exercises)),
             routes: [
               GoRoute(
                 path: 'import',
+                parentNavigatorKey: root,
                 builder: (_, _) => AiImportPage(repo: s.exercises),
               ),
               GoRoute(
                 path: 'pdf',
+                parentNavigatorKey: root,
                 builder: (_, _) => PdfExercisePage(repo: s.exercises),
               ),
               GoRoute(
                 path: ':id',
+                parentNavigatorKey: root,
                 builder: (_, state) {
                   final id = state.pathParameters['id']!;
                   final extra = state.extra as DraftArgs?;
@@ -166,67 +293,27 @@ GoRouter buildRouter(AppServices s) {
             ],
           ),
           GoRoute(
-            path: 'evaluations',
-            builder: (_, _) => EvaluationsPage(repo: s.evaluations),
+            path: '/prof/bacsen',
+            pageBuilder: tab((_) => BacsenPage(repo: s.bac, isProf: true)),
             routes: [
               GoRoute(
-                path: ':id',
-                builder: (_, state) {
-                  final id = state.pathParameters['id']!;
-                  return EvaluationEditorPage(
-                    repo: s.evaluations,
-                    exercises: s.exercises,
-                    classes: s.classes,
-                    evaluationId: id == 'nouveau' ? null : id,
-                  );
-                },
-                routes: [
-                  GoRoute(
-                    path: 'copies',
-                    builder: (_, state) => AttemptsPage(
-                      repo: s.evaluations,
-                      evaluationId: state.pathParameters['id']!,
-                    ),
+                path: 'nouvelle',
+                builder: (_, _) => BacEditorPage(repo: s.bac),
+              ),
+              bacPaper([
+                GoRoute(
+                  path: 'modifier',
+                  builder: (_, state) => BacEditorPage(
+                    repo: s.bac,
+                    paperId: state.pathParameters['id'],
                   ),
-                ],
-              ),
-            ],
-          ),
-          GoRoute(
-            path: 'copie/:id',
-            builder: (_, state) => CorrectionPage(
-              repo: s.evaluations,
-              attemptId: state.pathParameters['id']!,
-              title: 'Copie',
-            ),
-            routes: [
-              GoRoute(
-                path: 'papier',
-                builder: (_, state) => PaperGradingPage(
-                  repo: s.evaluations,
-                  attemptId: state.pathParameters['id']!,
                 ),
-              ),
+              ]),
             ],
           ),
           GoRoute(
-            path: 'eleves',
-            builder: (_, _) => StudentsPage(classes: s.classes),
-          ),
-          GoRoute(
-            path: 'connectivite',
-            builder: (_, _) => ConnectivityPage(classes: s.classes),
-          ),
-          GoRoute(
-            path: 'suivi',
-            builder: (_, _) => TrackingPage(repo: s.tracking),
-          ),
-          GoRoute(
-            path: 'classe/:id',
-            builder: (_, state) => ClassDetailPage(
-              classId: state.pathParameters['id']!,
-              classes: s.classes,
-            ),
+            path: '/prof/suivi',
+            pageBuilder: tab((_) => TrackingPage(repo: s.tracking)),
           ),
         ],
       ),

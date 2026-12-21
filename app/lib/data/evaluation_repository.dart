@@ -448,10 +448,34 @@ class EvaluationRepository {
   }
 
   Future<List<AttemptRow>> attempts({String? evaluationId}) async {
-    var q = _client.from('attempts').select(AttemptRow.columns);
-    if (evaluationId != null) q = q.eq('evaluation_id', evaluationId);
-    final rows = await q.order('submitted_at');
-    return rows.map(AttemptRow.fromJson).toList();
+    // Le serveur donne 1000 lignes au plus par demande : on lit par pages
+    // pour ne perdre aucune copie en cours d'année.
+    const page = 1000;
+    final all = <AttemptRow>[];
+    while (true) {
+      var q = _client.from('attempts').select(AttemptRow.columns);
+      if (evaluationId != null) q = q.eq('evaluation_id', evaluationId);
+      final rows = await q
+          .order('submitted_at')
+          .order('id')
+          .range(all.length, all.length + page - 1);
+      all.addAll(rows.map(AttemptRow.fromJson));
+      if (rows.length < page) return all;
+    }
+  }
+
+  /// Copies renvoyées par le prof et pas encore rendues à nouveau.
+  /// Vide si la base n'a pas encore la mise à jour SQL.
+  Future<Set<String>> openReopens() async {
+    try {
+      final rows = await _client
+          .from('attempts')
+          .select('id')
+          .eq('reopen_open', true);
+      return {for (final r in rows) r['id'] as String};
+    } on PostgrestException {
+      return {};
+    }
   }
 
   /// Renvois de copies (vide si la base n'a pas encore la mise à jour SQL).

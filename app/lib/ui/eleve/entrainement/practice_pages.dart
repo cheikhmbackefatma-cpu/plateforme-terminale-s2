@@ -238,21 +238,3 @@ class _PracticeExercisePageState extends State<PracticeExercisePage> {
     );
   }
 }
-
-/// Raccourci affiché sur l'accueil de l'élève.
-class PracticeShortcut extends StatelessWidget {
-  const PracticeShortcut({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.fitness_center),
-        title: const Text('Entraînement libre'),
-        subtitle: const Text('Exercices par chapitre, corrigés aussitôt'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.push('/eleve/entrainement'),
-      ),
-    );
-  }
-}

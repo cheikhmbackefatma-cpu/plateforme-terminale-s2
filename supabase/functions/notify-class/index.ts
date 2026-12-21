@@ -1,5 +1,7 @@
 // Prévient les élèves d'une classe qu'une évaluation vient d'être publiée
-// (notification Firebase Cloud Messaging envoyée au sujet « classe_<id> »).
+// (notification Firebase Cloud Messaging envoyée au sujet « classe_<id> »),
+// ou toutes les classes qu'une épreuve ou une correction BACSEN est en ligne.
+// Corps : { evaluation_id } ou { bac_paper_id, correction: true|false }.
 //
 // Secret à créer dans Supabase > Edge Functions > Secrets :
 //   FIREBASE_SERVICE_ACCOUNT = contenu complet du fichier JSON du compte de service
@@ -80,42 +82,72 @@ Deno.serve(async (req) => {
   if (meError) return json({ error: `Lecture du profil impossible : ${meError.message}` }, 500);
   if (me?.role !== "prof") return json({ error: "Réservé au prof" }, 403);
 
-  let evaluationId = "";
+  let body: Record<string, unknown>;
   try {
-    evaluationId = String((await req.json()).evaluation_id ?? "");
+    body = await req.json();
   } catch {
     return json({ error: "Requête invalide" }, 400);
   }
-  const { data: ev } = await admin
-    .from("evaluations")
-    .select("id, class_id, title, opens_at, published_at")
-    .eq("id", evaluationId)
-    .maybeSingle();
-  if (!ev || !ev.published_at) return json({ error: "Évaluation introuvable ou non publiée" }, 404);
+
+  // Une notification identique, envoyée à une ou plusieurs classes.
+  let classIds: string[];
+  let notification: { title: string; body: string };
+  let data: Record<string, string>;
+  if (body.bac_paper_id) {
+    const { data: paper } = await admin
+      .from("bac_papers")
+      .select("id, year, session, subject")
+      .eq("id", String(body.bac_paper_id))
+      .maybeSingle();
+    if (!paper) return json({ error: "Épreuve introuvable" }, 404);
+    const { data: classes, error } = await admin.from("classes").select("id");
+    if (error) return json({ error: `Lecture des classes impossible : ${error.message}` }, 500);
+    classIds = (classes ?? []).map((c) => c.id as string);
+    const session = paper.session === "remplacement" ? "session de remplacement" : "session normale";
+    notification = {
+      title: body.correction === true
+        ? `BACSEN : correction du bac ${paper.year}`
+        : `BACSEN : épreuve du bac ${paper.year}`,
+      body: `${paper.subject}, ${session}. À consulter dans l'application.`,
+    };
+    data = { bac_paper_id: paper.id };
+  } else {
+    const { data: ev } = await admin
+      .from("evaluations")
+      .select("id, class_id, title, opens_at, published_at")
+      .eq("id", String(body.evaluation_id ?? ""))
+      .maybeSingle();
+    if (!ev || !ev.published_at) return json({ error: "Évaluation introuvable ou non publiée" }, 404);
+    classIds = [ev.class_id];
+    notification = {
+      title: "Nouveau devoir de maths",
+      body: `${ev.title} : ouverture le ${formatDate(ev.opens_at)}. ` +
+        "Téléchargez le sujet avec internet avant l'épreuve.",
+    };
+    data = { evaluation_id: ev.id };
+  }
 
   try {
     const sa = JSON.parse(raw) as ServiceAccount;
     const access = await googleAccessToken(sa);
-    const res = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: {
-            topic: `classe_${ev.class_id}`,
-            notification: {
-              title: "Nouveau devoir de maths",
-              body: `${ev.title} : ouverture le ${formatDate(ev.opens_at)}. ` +
-                "Téléchargez le sujet avec internet avant l'épreuve.",
+    for (const classId of classIds) {
+      const res = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              topic: `classe_${classId}`,
+              notification,
+              data,
+              android: { priority: "HIGH" },
             },
-            data: { evaluation_id: ev.id },
-            android: { priority: "HIGH" },
-          },
-        }),
-      },
-    );
-    if (!res.ok) return json({ error: `FCM : ${res.status} ${await res.text()}` }, 502);
+          }),
+        },
+      );
+      if (!res.ok) return json({ error: `FCM : ${res.status} ${await res.text()}` }, 502);
+    }
     return json({ sent: true });
   } catch (e) {
     return json({ error: String(e) }, 500);

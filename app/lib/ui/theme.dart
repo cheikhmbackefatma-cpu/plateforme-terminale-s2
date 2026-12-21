@@ -19,6 +19,12 @@ ThemeData buildTheme() {
     ),
   );
   return base.copyWith(
+    // Onglets placés dans la barre bleue : texte blanc.
+    tabBarTheme: const TabBarThemeData(
+      labelColor: Colors.white,
+      unselectedLabelColor: Colors.white70,
+      indicatorColor: Colors.white,
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: Maquette.blue,
       foregroundColor: Colors.white,

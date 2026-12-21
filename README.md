@@ -21,6 +21,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 | 6 | Grille de suivi, courbe de l'élève, tableau de bord | ✅ |
 | + | Version élève iPhone dans Safari (site installable, mode avion) | ✅ (à essayer sur un vrai iPhone) |
 | + | Connexion des élèves vue par le prof : en ligne, dernière connexion, mot de passe provisoire, copies pas envoyées (migration 10) | ✅ |
+| + | BACSEN : épreuves du bac et corrections par année (migration 11), tableaux de bord, menu du bas, profil de l'élève | ✅ |
 
 ## Mise en route (une seule fois)
 
@@ -101,6 +102,14 @@ installé sur l'écran d'accueil. Le même site sert d'espace au prof.
 
 Un exercice « disponible en entraînement libre » est visible des élèves avec ses corrigés.
 Sinon il est réservé aux évaluations notées et ses corrigés restent sur le serveur.
+
+## BACSEN (épreuves du bac)
+- Le prof publie une épreuve en PDF (année, session, matière) ; la correction peut être
+  ajoutée plus tard. Les pages sont converties en images (20 au plus par PDF).
+- Les élèves les lisent dans l'onglet BACSEN, classées par année ; le bouton de
+  téléchargement garde une épreuve et sa correction pour les lire sans internet.
+- À installer : migration `20261221000011_bacsen.sql`, puis redéployer `notify-class`
+  pour la notification (sans elle, la publication marche quand même).
 
 ## Évaluations hors ligne
 1. Le prof compose l'évaluation (classe, dates, durée, exercices, clé d'accès) et la

@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'core/config.dart';
 import 'data/auth_repository.dart';
+import 'data/bac_repository.dart';
 import 'data/class_repository.dart';
 import 'data/evaluation_repository.dart';
 import 'data/exercise_repository.dart';
@@ -54,6 +55,7 @@ Future<void> main() async {
         evaluations: evaluations,
         sync: sync,
         tracking: TrackingRepository(client, evaluations, classes, exercises),
+        bac: BacRepository(client, store),
         push: push,
       ),
     ),

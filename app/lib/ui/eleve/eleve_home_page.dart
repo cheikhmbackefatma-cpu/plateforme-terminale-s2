@@ -4,13 +4,20 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models.dart';
+import '../../domain/exercise.dart';
+import '../../domain/tracking.dart';
 import '../../platform/lockdown.dart';
 import '../../services.dart';
+import '../suivi/progress_chart.dart';
+import '../widgets/maquette.dart';
 import 'evaluations/evaluations_section.dart';
 import 'evaluations/pre_exam_page.dart' show installInstructions;
-import 'entrainement/practice_pages.dart';
+import 'sign_out.dart';
 
-/// Espace personnel de l'élève. Les évaluations arrivent à l'étape 3.
+typedef _Chapter = ({String title, int count});
+
+/// Tableau de bord de l'élève : copies à reprendre, évaluations, évolution,
+/// entraînement et classe.
 class EleveHomePage extends StatefulWidget {
   const EleveHomePage({super.key, required this.services});
 
@@ -21,14 +28,21 @@ class EleveHomePage extends StatefulWidget {
 }
 
 class _EleveHomePageState extends State<EleveHomePage> {
-  late Future<List<SchoolClass>> _future = widget.services.classes.myClasses();
   final _evals = GlobalKey<EvaluationsSectionState>();
+
+  // Chaque partie se charge à part : sans internet, les évaluations
+  // téléchargées restent accessibles même si le reste manque.
+  List<SchoolClass>? _classes;
+  TrackingGrid? _grid;
+  List<_Chapter>? _chapters;
+  bool _loading = true;
 
   StreamSubscription<String>? _push;
 
   @override
   void initState() {
     super.initState();
+    _load();
     // Notification reçue app ouverte : on prévient et on met la liste à jour.
     _push = widget.services.push?.incoming.listen((title) {
       if (!mounted) return;
@@ -44,112 +58,229 @@ class _EleveHomePageState extends State<EleveHomePage> {
     super.dispose();
   }
 
-  void _reload() {
-    setState(() => _future = widget.services.classes.myClasses());
+  Future<void> _load() async {
+    final s = widget.services;
+    final me = s.session.profile!;
+    Future<void> part(Future<void> Function() read) async {
+      try {
+        await read();
+        if (mounted) setState(() {});
+      } catch (_) {}
+    }
+
+    await Future.wait([
+      part(() async => _classes = await s.classes.myClasses()),
+      part(() async {
+        final d = await s.tracking.mine(me.id, me.fullName);
+        _grid = TrackingGrid.build(
+          evaluations: d.evaluations,
+          students: d.students,
+          results: d.results,
+        );
+      }),
+      part(() async {
+        final chapters = await s.exercises.chapters();
+        final list = await s.exercises.list(status: ExerciseStatus.publie);
+        _chapters = [
+          for (final c in chapters)
+            if (list.where((e) => e.chapterId == c.id).length case final n
+                when n > 0)
+              (title: c.title, count: n),
+        ];
+      }),
+    ]);
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _reload() async {
     _evals.currentState?.reload();
-    widget.services.sync.syncNow();
+    unawaited(widget.services.sync.syncNow());
+    await _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final profile = widget.services.session.profile!;
+    final s = widget.services;
+    final profile = s.session.profile!;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Bonjour ${profile.fullName.split(' ').first}'),
+        toolbarHeight: 64,
+        title: TwoLineTitle(
+          'Bonjour ${profile.fullName.split(' ').first}',
+          [for (final c in _classes ?? const <SchoolClass>[]) c.name]
+              .join(' · '),
+        ),
         actions: [
+          IconButton(
+            tooltip: 'Actualiser',
+            icon: const Icon(Icons.refresh),
+            onPressed: _reload,
+          ),
           IconButton(
             tooltip: 'Se déconnecter',
             icon: const Icon(Icons.logout),
-            onPressed: widget.services.session.auth.signOut,
+            onPressed: () => signOutEleve(context, s),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => _reload(),
-        child: FutureBuilder<List<SchoolClass>>(
-          future: _future,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snap.hasError) {
-              return ListView(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'Impossible de charger vos classes.\n'
-                      'Tirez vers le bas pour réessayer.',
-                    ),
-                  ),
-                ],
-              );
-            }
-            final list = snap.data!;
-            return ListView(
-              padding: const EdgeInsets.all(16),
+      body: MaquettePage(
+        onRefresh: _reload,
+        children: [
+          if (const Lockdown().mustInstallWebApp)
+            const InfoCard(
+              icon: Icons.add_to_home_screen,
+              color: maquetteTint,
+              title: 'Installez la plateforme sur votre iPhone',
+              subtitle: installInstructions,
+            ),
+          SyncBanner(sync: s.sync),
+          EvaluationsSection(
+            key: _evals,
+            repo: s.evaluations,
+            sync: s.sync,
+            studentName: profile.fullName,
+          ),
+          Container(
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFFD5DAEA)),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Row(
               children: [
-                if (const Lockdown().mustInstallWebApp)
-                  Card(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    child: const ListTile(
-                      leading: Icon(Icons.add_to_home_screen),
-                      title: Text('Installez la plateforme sur votre iPhone'),
-                      subtitle: Text(installInstructions),
+                Icon(Icons.key, color: Maquette.blue),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      text: 'Pour commencer, il faut la ',
+                      children: [
+                        TextSpan(
+                          text: 'clé d\'accès',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        TextSpan(text: ' donnée par le professeur et le '),
+                        TextSpan(
+                          text: 'mode avion',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        TextSpan(text: '.'),
+                      ],
                     ),
-                  ),
-                Text(
-                  'Mes évaluations',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                SyncBanner(sync: widget.services.sync),
-                EvaluationsSection(
-                  key: _evals,
-                  repo: widget.services.evaluations,
-                  sync: widget.services.sync,
-                  studentName: profile.fullName,
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Mes classes',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                if (list.isEmpty)
-                  const Card(
-                    child: ListTile(
-                      leading: Icon(Icons.info_outline),
-                      title: Text('Vous n\'êtes rattaché à aucune classe.'),
-                      subtitle: Text(
-                        'Votre professeur vous ajoutera à votre classe.',
-                      ),
-                    ),
-                  ),
-                for (final c in list)
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.groups),
-                      title: Text(c.name),
-                      subtitle: Text('Année ${c.schoolYear}'),
-                    ),
-                  ),
-                const SizedBox(height: 24),
-                const PracticeShortcut(),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.insights),
-                    title: const Text('Mon suivi'),
-                    subtitle: const Text('Mes notes et mon évolution'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/eleve/suivi'),
+                    style: TextStyle(color: Maquette.grey),
                   ),
                 ),
               ],
-            );
-          },
-        ),
+            ),
+          ),
+          ..._progress(profile.id),
+          ..._practice(),
+          ..._myClasses(),
+        ],
       ),
     );
+  }
+
+  List<Widget> _progress(String id) {
+    final curve = _grid?.curve(id) ?? const [];
+    return [
+      SectionTitle(
+        'Mon évolution',
+        links: [(label: 'Mon suivi', onTap: () => context.go('/eleve/suivi'))],
+      ),
+      if (curve.isEmpty)
+        InfoCard(
+          icon: Icons.insights,
+          title: _grid != null
+              ? 'Aucune note pour le moment'
+              : _loading
+              ? 'Chargement…'
+              : 'Votre suivi s\'affiche avec internet',
+          subtitle: _grid != null
+              ? 'Votre courbe apparaîtra après votre première note.'
+              : null,
+        )
+      else ...[
+        EvenRow(
+          children: [
+            FigureTile(
+              label: 'Ma moyenne',
+              value: note2(_grid!.studentAverage(id)!),
+              suffix: '/ 20',
+            ),
+            FigureTile(
+              label: 'Dernière note',
+              value: note2(curve.last.note),
+              suffix: '/ 20',
+            ),
+          ],
+        ),
+        NoticeBox(
+          color: Maquette.greyBg,
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ProgressChart(
+            noteLabel: 'Mes notes',
+            height: 190,
+            points: [
+              for (final p in curve)
+                (
+                  title: p.evaluation.title,
+                  date: p.evaluation.date,
+                  note: p.note,
+                  average: p.classAverage,
+                ),
+            ],
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _practice() {
+    void open() => context.go('/eleve/entrainement');
+    final chapters = _chapters ?? const <_Chapter>[];
+    return [
+      SectionTitle(
+        'Entraînement libre',
+        links: [(label: 'Tous les chapitres', onTap: open)],
+      ),
+      for (final c in chapters.take(2))
+        InfoCard(
+          icon: Icons.menu_book,
+          title: c.title,
+          subtitle: c.count == 1 ? '1 exercice' : '${c.count} exercices',
+          onTap: open,
+        ),
+      if (chapters.isEmpty)
+        InfoCard(
+          icon: Icons.menu_book,
+          title: _chapters != null
+              ? 'Aucun exercice publié pour le moment'
+              : _loading
+              ? 'Chargement…'
+              : 'Les exercices s\'affichent avec internet',
+        ),
+    ];
+  }
+
+  List<Widget> _myClasses() {
+    final list = _classes;
+    if (list == null) return const [];
+    return [
+      SectionTitle(list.length > 1 ? 'Mes classes' : 'Ma classe'),
+      if (list.isEmpty)
+        const InfoCard(
+          icon: Icons.info_outline,
+          title: 'Vous n\'êtes rattaché à aucune classe.',
+          subtitle: 'Votre professeur vous ajoutera à votre classe.',
+        ),
+      for (final c in list)
+        InfoCard(
+          icon: Icons.groups,
+          title: c.name,
+          subtitle: 'Année ${c.schoolYear}',
+        ),
+    ];
   }
 }
