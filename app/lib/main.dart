@@ -11,6 +11,7 @@ import 'data/class_repository.dart';
 import 'data/evaluation_repository.dart';
 import 'data/exercise_repository.dart';
 import 'data/local/local_store.dart';
+import 'data/presence_service.dart';
 import 'data/session.dart';
 import 'data/sync_service.dart';
 import 'data/tracking_repository.dart';
@@ -42,6 +43,7 @@ Future<void> main() async {
   final push = PushService(session, classes, store);
   await session.refresh();
   sync.start();
+  PresenceService(session, sync).start();
   unawaited(push.start());
   runApp(
     PlateformeApp(

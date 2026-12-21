@@ -66,6 +66,11 @@ class _ProfHomePageState extends State<ProfHomePage> {
         title: const Text('Espace prof'),
         actions: [
           TextButton.icon(
+            onPressed: () => context.push('/prof/connectivite'),
+            icon: const Icon(Icons.wifi),
+            label: const Text('Connectivité'),
+          ),
+          TextButton.icon(
             onPressed: () => context.push('/prof/suivi'),
             icon: const Icon(Icons.insights),
             label: const Text('Suivi'),
@@ -112,6 +117,18 @@ class _ProfHomePageState extends State<ProfHomePage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Card(
+                color: Colors.green.shade50,
+                child: ListTile(
+                  leading: const Icon(Icons.wifi, color: Colors.green),
+                  title: const Text('Connectivité'),
+                  subtitle: const Text(
+                    'Voir les élèves en ligne et leur dernière connexion',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/prof/connectivite'),
+                ),
+              ),
               for (final c in list)
                 Card(
                   child: ListTile(

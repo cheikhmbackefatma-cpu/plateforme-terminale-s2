@@ -65,6 +65,11 @@ class StudentRow {
     this.email,
     this.classId,
     this.className,
+    this.mustChangePassword = false,
+    this.lastSeenAt,
+    this.lastPlatform,
+    this.pendingCopies = 0,
+    this.lastCopyAt,
   });
 
   final String id;
@@ -73,6 +78,21 @@ class StudentRow {
   final String? email;
   final String? classId;
   final String? className;
+
+  /// Vrai tant que l'élève garde le mot de passe provisoire du prof.
+  final bool mustChangePassword;
+
+  /// Dernier signal de l'app de l'élève (ou dernière connexion connue).
+  final DateTime? lastSeenAt;
+
+  /// Appareil du dernier signal : android, iphone, iphone-web, windows, web…
+  final String? lastPlatform;
+
+  /// Copies terminées mais encore sur l'appareil (pas encore envoyées).
+  final int pendingCopies;
+
+  /// Dernière copie reçue par le serveur.
+  final DateTime? lastCopyAt;
 
   /// Identifiant de connexion tel que l'élève le tape.
   String get loginLabel => phone ?? email ?? '';
@@ -84,5 +104,13 @@ class StudentRow {
     email: json['email'] as String?,
     classId: json['class_id'] as String?,
     className: json['class_name'] as String?,
+    mustChangePassword: json['must_change_password'] as bool? ?? false,
+    lastSeenAt: _date(json['last_seen_at']),
+    lastPlatform: json['last_platform'] as String?,
+    pendingCopies: (json['pending_copies'] as num?)?.toInt() ?? 0,
+    lastCopyAt: _date(json['last_copy_at']),
   );
 }
+
+DateTime? _date(Object? v) =>
+    v is String ? DateTime.tryParse(v)?.toLocal() : null;

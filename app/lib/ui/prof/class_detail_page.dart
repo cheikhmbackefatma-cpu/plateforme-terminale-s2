@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/identifiant.dart';
 import '../../data/class_repository.dart';
 import '../../data/models.dart';
+import '../../domain/connexion.dart';
 import '../widgets/common.dart';
+import 'connexion_eleve.dart';
 import 'credentials_sheet.dart';
 import 'student_dialogs.dart';
 
@@ -27,6 +29,8 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
   List<StudentRow> _students = [];
   List<StudentRow> _withoutClass = [];
   bool _loading = true;
+  FiltreConnexion _filtre = FiltreConnexion.tous;
+  DateTime? _loadedAt;
 
   @override
   void initState() {
@@ -44,6 +48,7 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
         _class = all.firstWhere((c) => c.id == widget.classId);
         _students = students;
         _withoutClass = withoutClass;
+        _loadedAt = DateTime.now();
       });
     } catch (e) {
       if (mounted) showError(context, e);
@@ -207,10 +212,16 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
   @override
   Widget build(BuildContext context) {
     final c = _class;
+    final now = DateTime.now();
     return Scaffold(
       appBar: AppBar(
         title: Text(c?.name ?? 'Classe'),
         actions: [
+          IconButton(
+            tooltip: 'Actualiser',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
           if (c != null)
             TextButton.icon(
               onPressed: _addList,
@@ -299,12 +310,27 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                         'SMS ou e-mail.',
                       ),
                     ),
-                  for (final s in _students)
+                  if (_students.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: ResumeConnexion(
+                        students: _students,
+                        now: now,
+                        filtre: _filtre,
+                        onFiltre: (f) => setState(() => _filtre = f),
+                        misAJour: _loadedAt,
+                      ),
+                    ),
+                  for (final s in _students.where(
+                    (s) => correspond(s, _filtre, now),
+                  ))
                     ListTile(
-                      leading: const Icon(Icons.person),
+                      leading: AvatarConnexion(student: s, now: now),
                       title: Text(s.fullName),
-                      subtitle: Text(
-                        s.phone != null
+                      subtitle: DetailsConnexion(
+                        student: s,
+                        now: now,
+                        premiereLigne: s.phone != null
                             ? Identifiant.formatPhone(s.phone!)
                             : (s.email ?? ''),
                       ),

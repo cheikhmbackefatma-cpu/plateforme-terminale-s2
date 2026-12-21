@@ -20,6 +20,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 | 5 | Études de fonction : photos de copie vers PDF, correction par grille | ✅ |
 | 6 | Grille de suivi, courbe de l'élève, tableau de bord | ✅ |
 | + | Version élève iPhone dans Safari (site installable, mode avion) | ✅ (à essayer sur un vrai iPhone) |
+| + | Connexion des élèves vue par le prof : en ligne, dernière connexion, mot de passe provisoire, copies pas envoyées (migration 10) | ✅ |
 
 ## Mise en route (une seule fois)
 

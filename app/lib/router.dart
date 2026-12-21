@@ -15,6 +15,7 @@ import 'data/evaluation_repository.dart';
 import 'ui/eleve/evaluations/exam_page.dart';
 import 'ui/eleve/evaluations/pre_exam_page.dart';
 import 'ui/prof/class_detail_page.dart';
+import 'ui/prof/connectivity_page.dart';
 import 'ui/prof/evaluations/attempts_page.dart';
 import 'ui/prof/evaluations/evaluation_editor_page.dart';
 import 'ui/prof/evaluations/evaluations_page.dart';
@@ -211,6 +212,10 @@ GoRouter buildRouter(AppServices s) {
           GoRoute(
             path: 'eleves',
             builder: (_, _) => StudentsPage(classes: s.classes),
+          ),
+          GoRoute(
+            path: 'connectivite',
+            builder: (_, _) => ConnectivityPage(classes: s.classes),
           ),
           GoRoute(
             path: 'suivi',
