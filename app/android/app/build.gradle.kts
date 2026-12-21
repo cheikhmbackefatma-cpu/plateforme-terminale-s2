@@ -29,11 +29,29 @@ android {
         versionName = flutter.versionName
     }
 
+    // Clé de signature FIXE : le fichier est dans le dépôt, protégé par un mot de passe
+    // long fourni par le secret GitHub ANDROID_KEYSTORE_PASSWORD. Même clé à chaque
+    // fabrication, donc les mises à jour s'installent par-dessus sans désinstaller.
+    // Sans le mot de passe (machine de développement), clé debug comme avant.
+    val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD").orEmpty()
+    val keystoreFile = file("signature-plateforme-s2.p12")
+    val fixedSigning = keystorePassword.isNotEmpty() && keystoreFile.exists()
+
+    signingConfigs {
+        if (fixedSigning) {
+            create("fixe") {
+                storeFile = keystoreFile
+                storeType = "PKCS12"
+                storePassword = keystorePassword
+                keyAlias = "plateforme-s2"
+                keyPassword = keystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (fixedSigning) "fixe" else "debug")
         }
     }
 }
