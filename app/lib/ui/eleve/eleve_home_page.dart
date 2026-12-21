@@ -99,6 +99,19 @@ class _EleveHomePageState extends State<EleveHomePage> {
                     ),
                   ),
                 Text(
+                  'Mes évaluations',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                SyncBanner(sync: widget.services.sync),
+                EvaluationsSection(
+                  key: _evals,
+                  repo: widget.services.evaluations,
+                  sync: widget.services.sync,
+                  studentName: profile.fullName,
+                ),
+                const SizedBox(height: 24),
+                Text(
                   'Mes classes',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
@@ -131,19 +144,6 @@ class _EleveHomePageState extends State<EleveHomePage> {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/eleve/suivi'),
                   ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Mes évaluations',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                SyncBanner(sync: widget.services.sync),
-                EvaluationsSection(
-                  key: _evals,
-                  repo: widget.services.evaluations,
-                  sync: widget.services.sync,
-                  studentName: profile.fullName,
                 ),
               ],
             );

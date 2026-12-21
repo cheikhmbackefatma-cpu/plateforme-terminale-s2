@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'widgets/maquette.dart';
+
 /// Thème lisible sur petit écran, contrastes suffisants (cahier des charges).
+/// Couleurs reprises de la maquette : barre de titre bleue, texte blanc.
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF00703C), // vert du drapeau sénégalais
-  );
-  return ThemeData(
+  final scheme = ColorScheme.fromSeed(seedColor: Maquette.blue)
+      .copyWith(primary: Maquette.blue, onPrimary: Colors.white);
+  final base = ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
     visualDensity: VisualDensity.standard,
@@ -14,6 +16,17 @@ ThemeData buildTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+    ),
+  );
+  return base.copyWith(
+    appBarTheme: AppBarTheme(
+      backgroundColor: Maquette.blue,
+      foregroundColor: Colors.white,
+      titleTextStyle: base.textTheme.titleLarge!.copyWith(
+        color: Colors.white,
+        fontSize: 21,
+        fontWeight: FontWeight.w600,
+      ),
     ),
   );
 }

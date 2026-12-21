@@ -7,6 +7,7 @@ import '../../../data/sync_service.dart';
 import '../../../domain/attempt.dart';
 import '../../../domain/evaluation_package.dart';
 import '../../widgets/common.dart';
+import '../../widgets/maquette.dart';
 import 'paper_capture_page.dart';
 
 String formatDate(DateTime d) {
@@ -25,33 +26,40 @@ class SyncBanner extends StatelessWidget {
     return ListenableBuilder(
       listenable: sync,
       builder: (context, _) {
-        final scheme = Theme.of(context).colorScheme;
-        return Card(
-          color: sync.online
-              ? scheme.secondaryContainer
-              : scheme.errorContainer,
-          child: ListTile(
-            dense: true,
-            leading: Icon(sync.online ? Icons.cloud_done : Icons.cloud_off),
-            title: Text(sync.online ? 'En ligne' : 'Hors ligne'),
-            subtitle: Text(
-              sync.pending == 0
-                  ? 'Toutes vos copies sont envoyées'
-                  : '${sync.pending} copie(s) en attente d\'envoi'
-                        '${sync.lastError != null ? ' : ${sync.lastError}' : ''}',
-            ),
-            trailing: sync.pending > 0 && sync.online
-                ? IconButton(
-                    tooltip: 'Envoyer maintenant',
-                    icon: sync.syncing
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.sync),
-                    onPressed: sync.syncNow,
-                  )
-                : null,
+        final text = sync.pending == 0
+            ? 'Toutes vos copies sont envoyées'
+            : '${sync.pending} copie(s) en attente d\'envoi'
+                  '${sync.lastError != null ? ' : ${sync.lastError}' : ''}';
+        return NoticeBox(
+          color: sync.online ? Maquette.onlineBg : Maquette.redBg,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+          child: Row(
+            children: [
+              Icon(
+                sync.online ? Icons.cloud : Icons.cloud_off,
+                size: 18,
+                color: Colors.black87,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${sync.online ? 'En ligne' : 'Hors ligne'} · $text',
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+              if (sync.pending > 0 && sync.online)
+                IconButton(
+                  tooltip: 'Envoyer maintenant',
+                  icon: sync.syncing
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync),
+                  onPressed: sync.syncNow,
+                ),
+            ],
           ),
         );
       },
@@ -355,15 +363,16 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
       } else {
         status = 'Copie renvoyée par le professeur · $minutes min accordées';
         action = FilledButton(
+          style: maquetteButton(Maquette.blue),
           onPressed: busy ? null : () => _start(e, local, reopen: reopen),
-          child: const Text('Reprendre'),
+          child: boldLabel('Reprendre'),
         );
       }
     } else if (finished) {
       final auto = it.server?.autoScore ?? local?.autoScore;
       final autoTotal = it.server?.autoTotal ?? local?.autoTotal;
       status = note != null
-          ? 'Terminée · note ${note.toStringAsFixed(2)} / 20'
+          ? 'Terminée · note ${note.toStringAsFixed(2).replaceAll('.', ',')} / 20'
           : e.hasPaper && auto != null
           ? 'Partie automatique : $auto / $autoTotal · copie papier en correction'
           : 'Terminée · copie en attente d\'envoi';
@@ -427,49 +436,34 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
       );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  reopen != null
-                      ? Icons.replay
-                      : finished
-                      ? Icons.task_alt
-                      : it.downloaded
-                      ? Icons.offline_pin
-                      : Icons.assignment,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        e.title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text('${e.durationMinutes} min · $status'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (action != null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: SizedBox(width: 160, child: action),
-                ),
+    // Maquette : copie renvoyée en carte crème à liseré orange, les autres
+    // en carte grise.
+    return NoticeBox(
+      color: reopen != null ? Maquette.orangeBg : Maquette.greyBg,
+      accent: reopen != null ? Maquette.orange : null,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            e.title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${e.durationMinutes} min · $status',
+            style: const TextStyle(color: Maquette.grey, fontSize: 15),
+          ),
+          if (action != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: SizedBox(width: 140, child: action),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
