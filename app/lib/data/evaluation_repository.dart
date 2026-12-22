@@ -25,6 +25,7 @@ class EvaluationInfo {
     required this.networkRule,
     this.packageSize,
     this.publishedAt,
+    this.withdrawnAt,
     this.paperPoints = 0,
     this.rubric = const [],
   });
@@ -41,11 +42,15 @@ class EvaluationInfo {
   final String networkRule;
   final int? packageSize;
   final DateTime? publishedAt;
+
+  /// Retirée de la publication par le prof (copies et notes gardées).
+  final DateTime? withdrawnAt;
   final double paperPoints;
   final List<RubricCriterion> rubric;
 
   bool get hasPaper => paperPoints > 0;
   bool get published => publishedAt != null;
+  bool get withdrawn => withdrawnAt != null;
   bool isOpen(DateTime now) => now.isAfter(opensAt) && now.isBefore(closesAt);
   bool isClosed(DateTime now) => now.isAfter(closesAt);
 
@@ -69,6 +74,9 @@ class EvaluationInfo {
     publishedAt: j['published_at'] == null
         ? null
         : DateTime.parse(j['published_at'] as String).toLocal(),
+    withdrawnAt: j['withdrawn_at'] == null
+        ? null
+        : DateTime.parse(j['withdrawn_at'] as String).toLocal(),
     paperPoints: (j['paper_points'] as num?)?.toDouble() ?? 0,
     rubric: [
       for (final r in j['rubric'] as List? ?? [])
@@ -268,20 +276,34 @@ class EvaluationRepository {
 
   // ------------------------------------------------------------------ prof
   Future<List<EvaluationInfo>> listAll() async {
-    final rows = await _client
-        .from('evaluations')
-        .select(EvaluationInfo.columns)
-        .order('opens_at', ascending: false);
+    final rows = await _withWithdrawal(
+      (columns) => _client
+          .from('evaluations')
+          .select(columns)
+          .order('opens_at', ascending: false),
+    );
     return rows.map(EvaluationInfo.fromJson).toList();
   }
 
   Future<EvaluationInfo> get(String id) async => EvaluationInfo.fromJson(
-    await _client
-        .from('evaluations')
-        .select(EvaluationInfo.columns)
-        .eq('id', id)
-        .single(),
+    await _withWithdrawal(
+      (columns) =>
+          _client.from('evaluations').select(columns).eq('id', id).single(),
+    ),
   );
+
+  /// Lit aussi la date de retrait, sauf si la base n'a pas encore la colonne :
+  /// l'app reste utilisable avant la mise à jour SQL.
+  Future<T> _withWithdrawal<T>(
+    PostgrestBuilder<T, dynamic, dynamic> Function(String columns) query,
+  ) async {
+    try {
+      return await query('${EvaluationInfo.columns}, withdrawn_at');
+    } on PostgrestException catch (e) {
+      if (e.code != '42703') rethrow; // colonne inconnue
+      return await query(EvaluationInfo.columns);
+    }
+  }
 
   Future<String?> accessCode(String id) async => await _client.rpc(
     'evaluation_access_code',
@@ -401,6 +423,34 @@ class EvaluationRepository {
       return false;
     }
   }
+
+  /// Retire une évaluation publiée : elle n'est plus proposée aux élèves qui
+  /// ne l'ont pas faite. Les copies et les notes sont gardées.
+  Future<void> withdraw(String id) =>
+      _client.rpc('withdraw_evaluation', params: {'p_evaluation_id': id});
+
+  /// Remet une évaluation retirée en publication. Sans copie reçue, le sujet
+  /// est refait avec les réglages actuels ; sinon il reste celui des copies.
+  Future<void> restore(EvaluationInfo e) async {
+    if (await hasAttempts(e.id)) {
+      await _client.rpc(
+        'restore_evaluation',
+        params: {'p_evaluation_id': e.id},
+      );
+      return;
+    }
+    final code = await accessCode(e.id);
+    if (code == null) throw Exception('Clé d\'accès introuvable');
+    await publish(e, await exerciseIds(e.id), code);
+  }
+
+  Future<bool> hasAttempts(String evaluationId) async =>
+      (await _client
+              .from('attempts')
+              .select('id')
+              .eq('evaluation_id', evaluationId)
+              .limit(1))
+          .isNotEmpty;
 
   Future<void> delete(String id) =>
       _client.from('evaluations').delete().eq('id', id);
@@ -610,6 +660,7 @@ class EvaluationRepository {
           .from('student_evaluations')
           .select()
           .order('opens_at');
+      rows.addAll(await _unfinished({for (final r in rows) r['id']}));
       await _store.write(_listKey, jsonEncode(rows));
       return (rows.map(EvaluationInfo.fromJson).toList(), false);
     } catch (_) {
@@ -622,6 +673,21 @@ class EvaluationRepository {
         true,
       );
     }
+  }
+
+  /// Évaluations retirées par le prof alors que cet appareil a une copie pas
+  /// encore envoyée : elles restent dans la liste pour que l'élève la finisse.
+  Future<List<Map<String, dynamic>>> _unfinished(Set<Object?> listed) async {
+    final cached = await _store.read(_listKey);
+    if (cached == null) return const [];
+    final waiting = {
+      for (final a in await localAttempts())
+        if (a.status != AttemptStatus.envoyee || a.paperPending) a.evaluationId,
+    };
+    return [
+      for (final r in (jsonDecode(cached) as List).cast<Map<String, dynamic>>())
+        if (!listed.contains(r['id']) && waiting.contains(r['id'])) r,
+    ];
   }
 
   Future<bool> isDownloaded(String id) async =>

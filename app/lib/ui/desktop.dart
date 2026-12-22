@@ -194,6 +194,7 @@ class DesktopTable extends StatelessWidget {
     required this.columns,
     required this.rows,
     this.actions,
+    this.actionsWidth = 84,
     this.scrollable = false,
   });
 
@@ -203,6 +204,7 @@ class DesktopTable extends StatelessWidget {
 
   /// Boutons au bout de chaque ligne : largeur fixe, sans titre.
   final List<Widget>? actions;
+  final double actionsWidth;
 
   /// Les lignes défilent sous les titres, qui restent visibles. Le tableau doit
   /// alors être placé dans un [Flexible].
@@ -217,7 +219,11 @@ class DesktopTable extends StatelessWidget {
           Expanded(flex: columns[i].$2, child: c),
         ],
         if (actions != null)
-          Container(width: 84, alignment: Alignment.centerRight, child: action),
+          Container(
+            width: actionsWidth,
+            alignment: Alignment.centerRight,
+            child: action,
+          ),
       ],
     ),
   );
