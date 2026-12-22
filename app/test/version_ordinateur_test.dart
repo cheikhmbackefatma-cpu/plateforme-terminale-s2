@@ -68,6 +68,9 @@ void main() {
       }
       // Deuxième ouverture de l'application : le menu est resté réduit.
       expect(find.text('M. Diop'), findsNothing);
+      // Petite fenêtre : le menu défile.
+      await tester.ensureVisible(find.byTooltip('Connectivité'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Connectivité'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/prof/connectivite');
@@ -349,7 +352,9 @@ void main() {
             '/prof/exercices/nouveau',
             '/prof/exercices/import',
             '/prof/exercices/pdf',
-            '/prof/bacsen/nouvelle',
+            '/prof/bacsen/nouveau',
+            '/prof/devsen/d1',
+            '/prof/devsen/nouveau',
           ],
         ),
         (
@@ -358,6 +363,7 @@ void main() {
             for (final t in eleveTabs) t.route,
             '/eleve/mot-de-passe',
             '/eleve/bacsen/b25',
+            '/eleve/devsen/d1',
           ],
         ),
       ]) {

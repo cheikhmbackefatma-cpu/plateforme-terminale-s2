@@ -1,50 +1,54 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/bac_repository.dart';
-import '../../domain/bac_paper.dart';
+import '../../data/paper_repository.dart';
+import '../../domain/pdf_paper.dart';
 import '../desktop.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
 import '../widgets/page_viewer.dart';
 
-/// Lecture d'une épreuve du bac : onglets « Épreuve » et « Correction ».
-class BacPaperPage extends StatefulWidget {
-  const BacPaperPage({
+/// Lecture d'un sujet : onglets « Épreuve » (ou « Devoir ») et « Correction ».
+class PaperPage extends StatefulWidget {
+  const PaperPage({
     super.key,
     required this.repo,
+    required this.area,
     required this.id,
     this.correctionFirst = false,
   });
 
-  final BacRepository repo;
+  final PaperRepository repo;
+  final PaperArea area;
   final String id;
   final bool correctionFirst;
 
   @override
-  State<BacPaperPage> createState() => _BacPaperPageState();
+  State<PaperPage> createState() => _PaperPageState();
 }
 
-class _BacPaperPageState extends State<BacPaperPage> {
-  late final Future<BacPaper?> _future = _load();
+class _PaperPageState extends State<PaperPage> {
+  late final Future<PdfPaper?> _future = _load();
   bool _offline = false;
   bool _saving = false;
 
-  /// Ordinateur : épreuve à gauche, correction à droite.
+  PaperArea get _area => widget.area;
+
+  /// Ordinateur : sujet à gauche, correction à droite.
   bool _sideBySide = false;
 
-  Future<BacPaper?> _load() async {
+  Future<PdfPaper?> _load() async {
     final p = await widget.repo.byId(widget.id);
     if (p != null) _offline = await widget.repo.isOffline(p);
     return p;
   }
 
-  Future<void> _keep(BacPaper p) async {
+  Future<void> _keep(PdfPaper p) async {
     setState(() => _saving = true);
     try {
       await widget.repo.keepOffline(p);
       _offline = true;
       if (mounted) {
-        showInfo(context, 'Épreuve gardée : elle s\'ouvre sans internet.');
+        showInfo(context, _area.kept);
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -55,17 +59,17 @@ class _BacPaperPageState extends State<BacPaperPage> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<BacPaper?>(
+    return FutureBuilder<PdfPaper?>(
       future: _future,
       builder: (context, snap) {
         final p = snap.data;
         if (p == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('BacSen')),
+            appBar: AppBar(title: Text(_area.name)),
             body: Center(
               child: snap.connectionState != ConnectionState.done
                   ? const CircularProgressIndicator()
-                  : const Text('Épreuve indisponible.'),
+                  : Text(_area.unavailable),
             ),
           );
         }
@@ -78,10 +82,7 @@ class _BacPaperPageState extends State<BacPaperPage> {
             backgroundColor: const Color(0xFFE9ECF3),
             appBar: AppBar(
               toolbarHeight: 64,
-              title: TwoLineTitle(
-                'Bac ${p.year}',
-                '${p.session.label} · ${p.subject}',
-              ),
+              title: TwoLineTitle(p.heading, p.subheading),
               actions: [
                 if (canSplit)
                   TextButton.icon(
@@ -90,7 +91,9 @@ class _BacPaperPageState extends State<BacPaperPage> {
                       split ? Icons.article_outlined : Icons.vertical_split,
                     ),
                     label: Text(
-                      split ? 'Une seule page' : 'Épreuve et correction',
+                      split
+                          ? 'Une seule page'
+                          : '${_area.paperTitle} et correction',
                     ),
                     onPressed: () => setState(() => _sideBySide = !split),
                   ),
@@ -108,14 +111,11 @@ class _BacPaperPageState extends State<BacPaperPage> {
                 else
                   IconButton(
                     tooltip: _offline
-                        ? 'Gardée sur l\'appareil'
+                        ? 'Lisible sans internet'
                         : 'Garder pour lire sans internet',
                     icon: Icon(_offline ? Icons.offline_pin : Icons.download),
                     onPressed: _offline
-                        ? () => showInfo(
-                            context,
-                            'Cette épreuve s\'ouvre déjà sans internet.',
-                          )
+                        ? () => showInfo(context, _area.alreadyKept)
                         : () => _keep(p),
                   ),
               ],
@@ -124,12 +124,15 @@ class _BacPaperPageState extends State<BacPaperPage> {
                 ? Row(
                     children: [
                       Expanded(
-                        child: _pages('Épreuve · Bac ${p.year}', p.pages),
+                        child: _pages(
+                          '${_area.paperTitle} · ${p.heading}',
+                          p.pages,
+                        ),
                       ),
                       const VerticalDivider(width: 1),
                       Expanded(
                         child: _pages(
-                          'Correction · Bac ${p.year}',
+                          'Correction · ${p.heading}',
                           p.correctionPages,
                         ),
                       ),
@@ -137,7 +140,7 @@ class _BacPaperPageState extends State<BacPaperPage> {
                   )
                 : Column(
                     children: [
-                      const Material(
+                      Material(
                         color: Maquette.greyBg,
                         child: TabBar(
                           labelColor: Maquette.blue,
@@ -145,18 +148,21 @@ class _BacPaperPageState extends State<BacPaperPage> {
                           indicatorColor: Maquette.blue,
                           indicatorSize: TabBarIndicatorSize.tab,
                           tabs: [
-                            Tab(text: 'Épreuve'),
-                            Tab(text: 'Correction'),
+                            Tab(text: _area.paperTitle),
+                            const Tab(text: 'Correction'),
                           ],
                         ),
                       ),
                       Expanded(
                         child: TabBarView(
                           children: [
-                            _pages('Épreuve · Bac ${p.year}', p.pages),
+                            _pages(
+                              '${_area.paperTitle} · ${p.heading}',
+                              p.pages,
+                            ),
                             p.hasCorrection
                                 ? _pages(
-                                    'Correction · Bac ${p.year}',
+                                    'Correction · ${p.heading}',
                                     p.correctionPages,
                                   )
                                 : const Center(

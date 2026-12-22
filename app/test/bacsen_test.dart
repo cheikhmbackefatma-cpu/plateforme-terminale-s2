@@ -8,10 +8,11 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:plateforme_s2/data/bac_repository.dart';
 import 'package:plateforme_s2/data/local/local_store_memory.dart';
+import 'package:plateforme_s2/data/paper_repository.dart';
 import 'package:plateforme_s2/domain/bac_paper.dart';
 import 'package:plateforme_s2/ui/bacsen/bac_editor_page.dart';
-import 'package:plateforme_s2/ui/bacsen/bac_paper_page.dart';
-import 'package:plateforme_s2/ui/bacsen/bacsen_page.dart';
+import 'package:plateforme_s2/ui/epreuves/paper_list_page.dart';
+import 'package:plateforme_s2/ui/epreuves/paper_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'faux_services.dart';
@@ -31,13 +32,15 @@ Widget app(FauxBac repo, {required bool prof, String? start}) {
       routes: [
         GoRoute(
           path: base,
-          builder: (_, _) => BacsenPage(repo: repo, isProf: prof),
+          builder: (_, _) =>
+              PaperListPage(repo: repo, area: bacsenArea, isProf: prof),
           routes: [
-            GoRoute(path: 'nouvelle', builder: (_, _) => editor(null)),
+            GoRoute(path: 'nouveau', builder: (_, _) => editor(null)),
             GoRoute(
               path: ':id',
-              builder: (_, s) => BacPaperPage(
+              builder: (_, s) => PaperPage(
                 repo: repo,
+                area: bacsenArea,
                 id: s.pathParameters['id']!,
                 correctionFirst:
                     s.uri.queryParameters['partie'] == 'correction',
@@ -308,7 +311,7 @@ void main() {
     await tester.tap(find.text('Publier'));
     await tester.pumpAndSettle();
     expect(r.saves, 1);
-    expect(find.text('BacSen'), findsOneWidget);
+    expect(find.text('Épreuves publiées aux élèves'), findsOneWidget);
 
     await tester.tap(find.text('Publier une épreuve'));
     await tester.pumpAndSettle();
@@ -350,7 +353,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      app(repo()..error = BacsenNotInstalled(), prof: true),
+      app(repo()..error = PapersNotInstalled(), prof: true),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('bacsen.sql'), findsOneWidget);

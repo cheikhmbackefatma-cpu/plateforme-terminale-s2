@@ -13,6 +13,7 @@ import 'data/evaluation_repository.dart';
 import 'data/exercise_repository.dart';
 import 'data/local/local_store.dart';
 import 'data/presence_service.dart';
+import 'data/dev_repository.dart';
 import 'data/session.dart';
 import 'data/sync_service.dart';
 import 'data/tracking_repository.dart';
@@ -57,6 +58,7 @@ Future<void> main() async {
         sync: sync,
         tracking: TrackingRepository(client, evaluations, classes, exercises),
         bac: BacRepository(client, store),
+        dev: DevRepository(client, store),
         push: push,
       ),
     ),

@@ -14,7 +14,9 @@ import 'package:plateforme_s2/data/session.dart';
 import 'package:plateforme_s2/data/sync_service.dart';
 import 'package:plateforme_s2/data/tracking_repository.dart';
 import 'package:plateforme_s2/domain/attempt.dart';
+import 'package:plateforme_s2/data/dev_repository.dart';
 import 'package:plateforme_s2/domain/bac_paper.dart';
+import 'package:plateforme_s2/domain/dev_paper.dart';
 import 'package:plateforme_s2/domain/exercise.dart';
 import 'package:plateforme_s2/domain/tracking.dart';
 import 'package:plateforme_s2/services.dart';
@@ -448,6 +450,63 @@ class FauxBac extends BacRepository {
       papers = papers.where((x) => x.id != p.id).toList();
 }
 
+class FauxDev extends DevRepository {
+  FauxDev(super.client, super.store);
+
+  List<DevPaper> papers = [
+    DevPaper(
+      id: 'd1',
+      description: 'Devoir n°1 – Lycée des Baobabs, 2025-2026',
+      createdAt: now.subtract(const Duration(days: 9)),
+      pages: const ['1', '1b'],
+      correctionPages: const ['2'],
+    ),
+    DevPaper(
+      id: 'd2',
+      description: 'Composition du 1er semestre – Lycée de la Corniche, TS2 B',
+      createdAt: now.subtract(const Duration(days: 2)),
+      pages: const ['1'],
+    ),
+  ];
+
+  @override
+  Future<(List<DevPaper>, bool)> list() async => (papers, false);
+
+  static final _page = fakePage();
+  @override
+  Future<Uint8List> page(String path) async => _page;
+
+  @override
+  Future<String> save({
+    DevPaper? previous,
+    required String description,
+    required String subject,
+    List<Uint8List>? pages,
+    List<Uint8List>? correction,
+  }) async {
+    final id = previous?.id ?? 'nouveau${papers.length}';
+    papers = [
+      for (final p in papers)
+        if (p.id != id) p,
+      DevPaper(
+        id: id,
+        description: description,
+        subject: subject,
+        createdAt: previous?.createdAt ?? now,
+        pages: pages == null ? previous!.pages : ['n'],
+        correctionPages: correction == null
+            ? previous?.correctionPages ?? const []
+            : ['nc'],
+      ),
+    ];
+    return id;
+  }
+
+  @override
+  Future<void> delete(DevPaper p) async =>
+      papers = papers.where((x) => x.id != p.id).toList();
+}
+
 class Faux {
   Faux({required bool prof}) {
     final client = SupabaseClient('http://localhost', 'test');
@@ -465,6 +524,7 @@ class Faux {
     );
     classes = FauxClasses(client);
     bac = FauxBac(client, store);
+    dev = FauxDev(client, store);
     final evals = FauxEvals(client, store, prof: prof);
     final exercises = FauxExercices(client);
     services = AppServices(
@@ -475,11 +535,13 @@ class Faux {
       sync: SyncService(evals),
       tracking: FauxSuivi(client, evals, classes, exercises),
       bac: bac,
+      dev: dev,
     );
   }
 
   late final FauxAuth auth;
   late final FauxClasses classes;
   late final FauxBac bac;
+  late final FauxDev dev;
   late final AppServices services;
 }

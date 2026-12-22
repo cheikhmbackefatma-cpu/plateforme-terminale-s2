@@ -1,3 +1,5 @@
+import 'pdf_paper.dart';
+
 /// Session du bac : normale ou de remplacement.
 enum BacSession {
   normale('Session normale'),
@@ -11,26 +13,28 @@ enum BacSession {
 const bacSubjects = ['Mathématiques', 'Sciences physiques', 'SVT'];
 
 /// Épreuve du bac publiée dans BacSen, avec sa correction (parfois à venir).
-/// Les PDF sont gardés en pages (images), lisibles partout et hors ligne.
-class BacPaper {
+class BacPaper extends PdfPaper {
   const BacPaper({
-    required this.id,
+    required super.id,
     required this.year,
-    required this.pages,
+    required super.pages,
     this.session = BacSession.normale,
     this.subject = 'Mathématiques',
-    this.correctionPages = const [],
+    super.correctionPages,
   });
 
-  final String id;
   final int year;
   final BacSession session;
   final String subject;
-  final List<String> pages;
-  final List<String> correctionPages;
 
-  bool get hasCorrection => correctionPages.isNotEmpty;
-  List<String> get allPages => [...pages, ...correctionPages];
+  @override
+  String get heading => 'Bac $year';
+  @override
+  String get subheading => '${session.label} · $subject';
+  @override
+  String get cardTitle => session.label;
+  @override
+  String get cardDetail => '$subject · Terminale S2';
 
   factory BacPaper.fromJson(Map<String, dynamic> j) => BacPaper(
     id: j['id'] as String,
@@ -75,3 +79,41 @@ List<({int year, List<BacPaper> papers})> groupByYear(
       ),
   ];
 }
+
+List<PaperGroup<BacPaper>> _groups(List<BacPaper> papers) => [
+  for (final g in groupByYear(papers))
+    (filter: '${g.year}', title: 'Bac ${g.year}', papers: g.papers),
+];
+
+const bacsenArea = PaperArea<BacPaper>(
+  name: 'BacSen',
+  path: 'bacsen',
+  group: _groups,
+  sqlFile: 'bacsen.sql',
+  profSubtitle: 'Épreuves publiées aux élèves',
+  studentSubtitle: 'Les épreuves du bac, par année',
+  paperTitle: 'Épreuve',
+  publishTitle: 'Publier une épreuve',
+  editTitle: 'Modifier l\'épreuve',
+  deleteTooltip: 'Supprimer l\'épreuve',
+  deleteTitle: 'Supprimer cette épreuve ?',
+  deleteText: 'L\'épreuve et sa correction disparaissent pour tous les élèves.',
+  deleted: 'Épreuve supprimée.',
+  published: 'Publié : les élèves voient l\'épreuve dans BacSen.',
+  choosePdf: 'Choisissez d\'abord le PDF de l\'épreuve.',
+  pdfDetail: 'PDF de l\'épreuve',
+  pdfPurpose: 'Le sujet que les élèves liront dans BacSen.',
+  pdfName: 'Sujet de l\'épreuve',
+  correctionName: 'Correction de l\'épreuve',
+  publishedTag: 'Épreuve publiée',
+  unavailable: 'Épreuve indisponible.',
+  kept: 'Épreuve gardée : elle s\'ouvre sans internet.',
+  alreadyKept: 'Cette épreuve s\'ouvre déjà sans internet.',
+  all: 'Toutes',
+  empty: 'Aucune épreuve pour le moment',
+  emptyStudent: 'Elles apparaîtront ici dès leur publication.',
+  soon: 'Les épreuves arrivent bientôt',
+  offline: 'Épreuves indisponibles hors ligne',
+  offlineNote:
+      'Hors ligne : seules les épreuves gardées sur l\'appareil s\'ouvrent.',
+);

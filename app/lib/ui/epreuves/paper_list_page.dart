@@ -1,27 +1,38 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/bac_repository.dart';
+import '../../data/paper_repository.dart';
 import '../../domain/bac_paper.dart';
+import '../../domain/pdf_paper.dart';
+import '../../domain/dev_paper.dart';
 import '../desktop.dart';
 import '../eleve/eleve_widgets.dart';
 import '../widgets/maquette.dart';
 
-/// BacSen : épreuves du bac classées par année. L'élève les consulte ; le prof
-/// ([isProf]) les publie, ajoute la correction, modifie ou supprime.
-class BacsenPage extends StatefulWidget {
-  const BacsenPage({super.key, required this.repo, this.isProf = false});
+/// Sujets d'une partie ([area]), classés en groupes. L'élève les consulte ; le
+/// prof ([isProf]) les publie, ajoute la correction, modifie ou supprime.
+class PaperListPage<T extends PdfPaper> extends StatefulWidget {
+  const PaperListPage({
+    super.key,
+    required this.repo,
+    required this.area,
+    this.isProf = false,
+  });
 
-  final BacRepository repo;
+  final PaperRepository<T> repo;
+  final PaperArea<T> area;
   final bool isProf;
 
   @override
-  State<BacsenPage> createState() => _BacsenPageState();
+  State<PaperListPage<T>> createState() => _PaperListPageState<T>();
 }
 
-class _BacsenPageState extends State<BacsenPage> {
-  late Future<(List<BacPaper>, bool)> _future = widget.repo.list();
-  int? _year;
+class _PaperListPageState<T extends PdfPaper> extends State<PaperListPage<T>> {
+  PaperArea<T> get _area => widget.area;
+  String get _base => '${widget.isProf ? '/prof' : '/eleve'}/${_area.path}';
+
+  late Future<(List<T>, bool)> _future = widget.repo.list();
+  String? _filter;
 
   Future<void> _reload() async {
     final f = widget.repo.list();
@@ -44,10 +55,8 @@ class _BacsenPageState extends State<BacsenPage> {
       appBar: AppBar(
         toolbarHeight: 64,
         title: TwoLineTitle(
-          'BacSen',
-          widget.isProf
-              ? 'Épreuves publiées aux élèves'
-              : 'Les épreuves du bac, par année',
+          _area.name,
+          widget.isProf ? _area.profSubtitle : _area.studentSubtitle,
         ),
         actions: [
           IconButton(
@@ -58,12 +67,12 @@ class _BacsenPageState extends State<BacsenPage> {
           if (desktop && widget.isProf)
             HeaderButton(
               icon: Icons.add,
-              label: 'Publier une épreuve',
-              onPressed: () => _edit('/prof/bacsen/nouvelle'),
+              label: _area.publishTitle,
+              onPressed: () => _edit('$_base/nouveau'),
             ),
         ],
       ),
-      body: FutureBuilder<(List<BacPaper>, bool)>(
+      body: FutureBuilder<(List<T>, bool)>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
@@ -72,7 +81,7 @@ class _BacsenPageState extends State<BacsenPage> {
           if (snap.hasError) {
             return MaquettePage(
               onRefresh: _reload,
-              children: [_error(snap.error!)],
+              children: [if (!desktop) _switch(), _error(snap.error!)],
             );
           }
           final (papers, fromCache) = snap.data!;
@@ -87,78 +96,76 @@ class _BacsenPageState extends State<BacsenPage> {
   }
 
   Widget _error(Object e) {
-    if (e is BacsenNotInstalled) {
+    if (e is PapersNotInstalled) {
       return InfoCard(
         icon: Icons.construction,
         title: widget.isProf
-            ? 'BacSen n\'est pas encore installé'
-            : 'Les épreuves arrivent bientôt',
+            ? '${_area.name} n\'est pas encore installé'
+            : _area.soon,
         subtitle: widget.isProf
-            ? 'Collez le fichier bacsen.sql dans Supabase (SQL Editor), puis '
+            ? 'Collez le fichier ${_area.sqlFile} dans Supabase (SQL Editor), puis '
                   'actualisez cette page.'
             : 'Votre professeur prépare cette partie.',
       );
     }
-    return const InfoCard(
+    return InfoCard(
       icon: Icons.cloud_off,
-      title: 'Épreuves indisponibles hors ligne',
+      title: _area.offline,
       subtitle: 'Connectez-vous une première fois avec internet pour les voir.',
     );
   }
 
-  List<Widget> _content(List<BacPaper> papers, bool fromCache, bool desktop) {
-    final groups = groupByYear(papers);
-    final years = [for (final g in groups) g.year];
-    final year = years.contains(_year) ? _year : null;
+  List<Widget> _content(List<T> papers, bool fromCache, bool desktop) {
+    final groups = _area.group(papers);
+    final filters = [for (final g in groups) g.filter];
+    final filter = filters.contains(_filter) ? _filter : null;
     return [
+      if (!desktop) _switch(),
       if (widget.isProf && !desktop)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: FilledButton.icon(
             style: maquetteButton(Maquette.blue),
             icon: const Icon(Icons.add),
-            label: const Text('Publier une épreuve'),
-            onPressed: () => _edit('/prof/bacsen/nouvelle'),
+            label: Text(_area.publishTitle),
+            onPressed: () => _edit('$_base/nouveau'),
           ),
         ),
       if (fromCache)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text(
-            'Hors ligne : seules les épreuves gardées sur l\'appareil '
-            's\'ouvrent.',
-          ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(_area.offlineNote),
         ),
       if (papers.isEmpty)
         InfoCard(
           icon: Icons.school,
-          title: 'Aucune épreuve pour le moment',
+          title: _area.empty,
           subtitle: widget.isProf
-              ? 'Touchez « Publier une épreuve » pour ajouter la première.'
-              : 'Elles apparaîtront ici dès leur publication.',
+              ? 'Touchez « ${_area.publishTitle} » pour commencer.'
+              : _area.emptyStudent,
         ),
-      if (years.length > 1)
+      if (filters.length > 1)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final y in <int?>[null, ...years])
+              for (final f in <String?>[null, ...filters])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(y == null ? 'Toutes' : '$y'),
+                    label: Text(f ?? _area.all),
                     showCheckmark: false,
                     selectedColor: maquetteTint,
-                    selected: year == y,
-                    onSelected: (_) => setState(() => _year = y),
+                    selected: filter == f,
+                    onSelected: (_) => setState(() => _filter = f),
                   ),
                 ),
             ],
           ),
         ),
       for (final g in groups)
-        if (year == null || year == g.year) ...[
-          SectionTitle('Bac ${g.year}'),
+        if (filter == null || filter == g.filter) ...[
+          if (g.title.isNotEmpty) SectionTitle(g.title),
           if (desktop)
             CardGrid(
               minWidth: 380,
@@ -170,8 +177,27 @@ class _BacsenPageState extends State<BacsenPage> {
     ];
   }
 
-  Widget _card(BacPaper p) {
-    final base = widget.isProf ? '/prof/bacsen' : '/eleve/bacsen';
+  /// Sur téléphone, les deux parties partagent un onglet du menu du bas ; sur
+  /// ordinateur, chacune a sa ligne dans le menu de gauche.
+  Widget _switch() {
+    final home = widget.isProf ? '/prof' : '/eleve';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SegmentedButton<String>(
+        showSelectedIcon: false,
+        expandedInsets: EdgeInsets.zero,
+        segments: [
+          ButtonSegment(value: bacsenArea.path, label: Text(bacsenArea.name)),
+          ButtonSegment(value: devsenArea.path, label: Text(devsenArea.name)),
+        ],
+        selected: {_area.path},
+        onSelectionChanged: (s) => context.go('$home/${s.single}'),
+      ),
+    );
+  }
+
+  Widget _card(T p) {
+    final base = _base;
     void read({bool correction = false}) =>
         context.push('$base/${p.id}${correction ? '?partie=correction' : ''}');
     return StudentCard(
@@ -181,8 +207,8 @@ class _BacsenPageState extends State<BacsenPage> {
         children: [
           CardLine(
             leading: const IconTile(Icons.description_outlined),
-            title: p.session.label,
-            detail: '${p.subject} · Terminale S2',
+            title: p.cardTitle,
+            detail: p.cardDetail,
             trailing: widget.isProf ? cardChevron : null,
           ),
           const SizedBox(height: 12),
@@ -194,7 +220,7 @@ class _BacsenPageState extends State<BacsenPage> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        const _Tag('Épreuve publiée', ok: true),
+                        _Tag(_area.publishedTag, ok: true),
                         p.hasCorrection
                             ? const _Tag('Correction publiée', ok: true)
                             : const _Tag('Correction manquante', ok: false),
@@ -221,7 +247,9 @@ class _BacsenPageState extends State<BacsenPage> {
                 )
               : Row(
                   children: [
-                    Expanded(child: PillButton('Épreuve', onPressed: read)),
+                    Expanded(
+                      child: PillButton(_area.paperTitle, onPressed: read),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: PillButton(
