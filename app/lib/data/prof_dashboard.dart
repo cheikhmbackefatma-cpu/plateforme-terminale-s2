@@ -151,7 +151,7 @@ class ProfDashboard {
       ],
       running: [
         for (final e in published)
-          if (e.isOpen(now))
+          if (e.isOpen(now) && !e.withdrawn)
             (
               info: e,
               received: {

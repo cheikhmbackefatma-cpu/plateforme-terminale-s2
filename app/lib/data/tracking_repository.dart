@@ -97,14 +97,20 @@ class TrackingRepository {
   Future<TrackingData> forClass(String classId) async {
     final chapters = await _exercises.chapters();
     final byEval = await _chaptersByEvaluation();
+    final all = await _evaluations.attempts();
+    // Retirée : gardée dans la grille seulement si des copies ont été reçues.
+    final done = {for (final a in all) a.evaluationId};
     final evals = (await _evaluations.listAll())
-        .where((e) => e.classId == classId && e.publishedAt != null)
+        .where(
+          (e) =>
+              e.classId == classId &&
+              e.published &&
+              (!e.withdrawn || done.contains(e.id)),
+        )
         .toList();
     final students = await _classes.students(classId: classId);
     final ids = {for (final e in evals) e.id};
-    final attempts = (await _evaluations.attempts())
-        .where((a) => ids.contains(a.evaluationId))
-        .toList();
+    final attempts = all.where((a) => ids.contains(a.evaluationId)).toList();
     return TrackingData(
       chapters: chapters,
       evaluations: [
