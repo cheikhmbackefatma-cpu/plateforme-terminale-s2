@@ -73,14 +73,9 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
 
-  // Réservé au prof.
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: who, error: whoError } = await admin.auth.getUser(token);
   if (whoError || !who?.user) return json({ error: "Session expirée, reconnectez-vous" }, 401);
-  const { data: me, error: meError } = await admin
-    .from("profiles").select("role").eq("id", who.user.id).maybeSingle();
-  if (meError) return json({ error: `Lecture du profil impossible : ${meError.message}` }, 500);
-  if (me?.role !== "prof") return json({ error: "Réservé au prof" }, 403);
 
   let body: Record<string, unknown>;
   try {
@@ -88,6 +83,45 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: "Requête invalide" }, 400);
   }
+
+  // Notification d'essai, pour n'importe quel compte connecté : envoyée à son
+  // propre sujet « essai_<id> », après 8 secondes (le temps de quitter l'app).
+  if (body.test === true) {
+    try {
+      const sa = JSON.parse(raw) as ServiceAccount;
+      const access = await googleAccessToken(sa);
+      await new Promise((r) => setTimeout(r, 8000));
+      const res = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              topic: `essai_${who.user.id}`,
+              notification: {
+                title: "Essai BacEnPoche",
+                body: "Les notifications fonctionnent sur ce téléphone.",
+              },
+              data: { essai: "1" },
+              android: { priority: "HIGH" },
+            },
+          }),
+        },
+      );
+      if (!res.ok) return json({ error: `FCM : ${res.status} ${await res.text()}` }, 502);
+      console.log(`Essai envoyé via Firebase ${sa.project_id} à ${who.user.id}`);
+      return json({ sent: true, project_id: sa.project_id, test: true });
+    } catch (e) {
+      return json({ error: String(e) }, 500);
+    }
+  }
+
+  // Le reste est réservé au prof.
+  const { data: me, error: meError } = await admin
+    .from("profiles").select("role").eq("id", who.user.id).maybeSingle();
+  if (meError) return json({ error: `Lecture du profil impossible : ${meError.message}` }, 500);
+  if (me?.role !== "prof") return json({ error: "Réservé au prof" }, 403);
 
   // Une notification identique, envoyée à une ou plusieurs classes.
   let classIds: string[];

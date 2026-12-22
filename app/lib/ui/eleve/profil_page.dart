@@ -8,6 +8,8 @@ import '../../services.dart';
 import '../desktop.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
+import '../widgets/push_test.dart';
+import '../../platform/push.dart';
 import 'eleve_widgets.dart';
 import 'sign_out.dart';
 
@@ -168,15 +170,23 @@ class _ProfilPageState extends State<ProfilPage> {
                 value: s.sync.pending == 0 ? 'Aucune' : '${s.sync.pending}',
                 onTap: null,
               ),
-              if (s.push?.status.value case final push?)
+              if (s.push != null) ...[
                 (
-                  icon: push.startsWith('Activées')
+                  icon: (s.push!.status.value ?? '').startsWith('Activées')
                       ? Icons.notifications_active
                       : Icons.notifications_off,
                   label: 'Notifications',
-                  value: push,
+                  value: s.push!.status.value ?? 'Vérification…',
                   onTap: null,
                 ),
+                if (PushService.supported)
+                  (
+                    icon: Icons.notification_add_outlined,
+                    label: 'M\'envoyer une notification d\'essai',
+                    value: null,
+                    onTap: () => showPushTest(context, s),
+                  ),
+              ],
             ]),
             const Padding(
               padding: EdgeInsets.fromLTRB(4, 0, 4, 14),

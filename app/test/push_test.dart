@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:plateforme_s2/core/erreurs.dart';
 import 'package:plateforme_s2/platform/push.dart';
+import 'package:plateforme_s2/ui/widgets/push_test.dart';
 
 void main() {
   test('abonnements : ajoute les nouvelles classes, retire les anciennes', () {
@@ -45,5 +46,17 @@ void main() {
       ),
       'FCM : 403',
     );
+  });
+
+  test('essai : ancienne fonction notify-class détectée', () {
+    expect(testResponseProblem({'sent': true}), contains('pas à jour'));
+    expect(testResponseProblem({'sent': true, 'test': true}), isNull);
+    expect(
+      testCallErrorMessage(
+        const FunctionException(status: 403, details: {'error': 'Réservé au prof'}),
+      ),
+      contains('pas à jour'),
+    );
+    expect(testTopic('u1'), 'essai_u1');
   });
 }
