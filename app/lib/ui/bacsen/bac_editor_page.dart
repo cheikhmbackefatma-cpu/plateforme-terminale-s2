@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/bac_repository.dart';
 import '../../domain/bac_paper.dart';
 import '../../domain/pdf_pages.dart';
+import '../desktop.dart';
+import '../desktop_widgets.dart';
 import '../prof/exercices/pdf_exercise_page.dart'
     show PdfConverter, PdfPicker, pickPdfFile;
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
+import '../widgets/pdf_choice.dart';
 
 /// Publier une épreuve du bac, ou la modifier ([paperId]) : changer les PDF,
 /// ajouter la correction, supprimer.
@@ -40,7 +43,6 @@ class _BacEditorPageState extends State<BacEditorPage> {
   String _subject = bacSubjects.first;
   _Pdf? _paper;
   _Pdf? _correction;
-  bool _notify = true;
 
   /// PDF en cours de conversion : 'epreuve', 'correction' ou null.
   String? _converting;
@@ -100,7 +102,7 @@ class _BacEditorPageState extends State<BacEditorPage> {
     }
     setState(() => _busy = true);
     try {
-      final id = await widget.repo.save(
+      await widget.repo.save(
         previous: _previous,
         year: _year,
         session: _session,
@@ -108,19 +110,8 @@ class _BacEditorPageState extends State<BacEditorPage> {
         pages: _paper?.pages,
         correction: _correction?.pages,
       );
-      // Une simple retouche ne dérange pas les élèves.
-      final news = _previous == null || _correction != null;
-      final sent = !_notify || !news
-          ? null
-          : await widget.repo.notifyStudents(id, correction: _previous != null);
       if (!mounted) return;
-      showInfo(context, switch (sent) {
-        true => 'Publié : les élèves sont prévenus.',
-        false =>
-          'Publié. La notification n\'est pas partie, mais les élèves voient '
-              'l\'épreuve dans BacSen.',
-        null => 'Publié : les élèves voient l\'épreuve dans BacSen.',
-      });
+      showInfo(context, 'Publié : les élèves voient l\'épreuve dans BacSen.');
       Navigator.of(context).pop();
     } on BacPaperExists {
       if (mounted) {
@@ -176,19 +167,25 @@ class _BacEditorPageState extends State<BacEditorPage> {
     T value,
     Map<T, String> options,
     ValueChanged<T> onChanged,
-  ) => Padding(
-    padding: const EdgeInsets.only(top: 6, bottom: 10),
-    child: DropdownButtonFormField<T>(
+  ) {
+    final desktop = isDesktop(context);
+    final field = DropdownButtonFormField<T>(
       initialValue: value,
       isExpanded: true,
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(labelText: desktop ? null : label),
       items: [
         for (final e in options.entries)
           DropdownMenuItem(value: e.key, child: Text(e.value)),
       ],
       onChanged: _busy ? null : (v) => setState(() => onChanged(v as T)),
-    ),
-  );
+    );
+    return desktop
+        ? Labeled(label, child: field)
+        : Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 10),
+            child: field,
+          );
+  }
 
   Widget _file({
     required bool correction,
@@ -241,8 +238,95 @@ class _BacEditorPageState extends State<BacEditorPage> {
     );
   }
 
+  Widget _pdfPanel({required bool correction}) {
+    final pdf = correction ? _correction : _paper;
+    final online = correction
+        ? _previous?.correctionPages ?? const <String>[]
+        : _previous?.pages ?? const <String>[];
+    final free = !_busy && _converting == null;
+    return DesktopPanel(
+      children: [
+        PanelTitle(
+          correction ? 'Correction' : 'Épreuve',
+          trailing: correction ? 'Facultatif' : null,
+        ),
+        PdfChoice(
+          // Un autre fichier : la première page est relue.
+          key: ObjectKey(pdf?.pages ?? online),
+          empty: correction
+              ? 'Vous pourrez aussi l\'ajouter plus tard.'
+              : 'Le sujet que les élèves liront dans BacSen.',
+          name:
+              pdf?.name ??
+              (correction ? 'Correction de l\'épreuve' : 'Sujet de l\'épreuve'),
+          count: pdf?.pages.length ?? online.length,
+          status: pdf != null ? 'prêt à publier' : 'déjà en ligne',
+          load: (i) async =>
+              pdf != null ? pdf.pages[i] : await widget.repo.page(online[i]),
+          reading: _converting == (correction ? 'correction' : 'epreuve'),
+          onChoose: free ? () => _choose(correction: correction) : null,
+          onRemove: pdf == null || !free
+              ? null
+              : () => setState(
+                  () => correction ? _correction = null : _paper = null,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _desktop(Map<int, String> years) => ListView(
+    padding: const EdgeInsets.all(28),
+    children: [
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DesktopPanel(
+                children: [
+                  const PanelTitle('Informations'),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 150,
+                        child: _select('Année', _year, years, (v) => _year = v),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _select('Session', _session, {
+                          for (final s in BacSession.values) s: s.label,
+                        }, (v) => _session = v),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _select('Matière', _subject, {
+                          for (final s in {...bacSubjects, _subject}) s: s,
+                        }, (v) => _subject = v),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(child: _pdfPanel(correction: false)),
+                  const SizedBox(width: 18),
+                  Expanded(child: _pdfPanel(correction: true)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
+    final desktop = isDesktop(context);
     final editing = widget.paperId != null;
     final now = DateTime.now().year;
     final years = {
@@ -260,12 +344,20 @@ class _BacEditorPageState extends State<BacEditorPage> {
               icon: const Icon(Icons.delete_outline),
               onPressed: _busy ? null : _delete,
             ),
+          if (desktop && !_loading && (!editing || _previous != null))
+            EditorActions(
+              busy: _busy,
+              publishLabel: editing ? 'Enregistrer' : 'Publier',
+              onPublish: _converting != null ? null : _save,
+            ),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : editing && _previous == null
           ? const Center(child: Text('Épreuve indisponible.'))
+          : desktop
+          ? _desktop(years)
           : MaquettePage(
               children: [
                 _select('Année de l\'épreuve', _year, years, (v) => _year = v),
@@ -286,23 +378,6 @@ class _BacEditorPageState extends State<BacEditorPage> {
                   correction: true,
                   pdf: _correction,
                   online: _previous?.correctionPages.length ?? 0,
-                ),
-                Material(
-                  color: Maquette.greyBg,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: SwitchListTile(
-                    secondary: const Icon(
-                      Icons.notifications,
-                      color: Maquette.blue,
-                    ),
-                    title: const Text('Prévenir les élèves'),
-                    subtitle: const Text('Notification sur leur téléphone'),
-                    value: _notify,
-                    onChanged: _busy
-                        ? null
-                        : (v) => setState(() => _notify = v),
-                  ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton(

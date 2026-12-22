@@ -109,7 +109,9 @@ class _TrackingPageState extends State<TrackingPage> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(s.name)),
+          appBar: AppBar(
+            title: Text(isDesktop(context) ? nomPropre(s.name) : s.name),
+          ),
           body: Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(

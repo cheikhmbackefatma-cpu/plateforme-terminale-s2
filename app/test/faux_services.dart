@@ -100,6 +100,11 @@ class FauxClasses extends ClassRepository {
   @override
   Future<List<StudentRow>> studentsWithoutClass() async => const [];
 
+  final removed = <String>[];
+  @override
+  Future<void> removeStudent(String classId, String studentId) async =>
+      removed.add(studentId);
+
   @override
   Future<List<StudentRow>> students({String? classId}) async => [
     for (final (i, n) in [
@@ -160,6 +165,7 @@ AttemptRow attempt(
   double? note,
   String paper = 'aucune',
   List<Incident> incidents = const [],
+  String reason = 'eleve',
 }) => AttemptRow(
   id: id,
   evaluationId: evalId,
@@ -173,7 +179,7 @@ AttemptRow attempt(
   submittedAt: now.subtract(const Duration(hours: 5)),
   note20: note,
   late: false,
-  submitReason: 'eleve',
+  submitReason: reason,
   incidents: incidents,
   elapsedSeconds: 300,
   paperStatus: paper,
@@ -189,6 +195,7 @@ final allAttempts = [
     'e5',
     1,
     paper: 'recue',
+    reason: 'incident',
     incidents: [
       for (var i = 0; i < 12; i++)
         Incident(
@@ -366,7 +373,6 @@ class FauxBac extends BacRepository {
     BacPaper(id: 'b26', year: 2026, pages: ['1']),
   ];
   Object? error;
-  final notified = <(String, bool)>[];
   int saves = 0;
 
   @override
@@ -419,12 +425,6 @@ class FauxBac extends BacRepository {
   @override
   Future<void> delete(BacPaper p) async =>
       papers = papers.where((x) => x.id != p.id).toList();
-
-  @override
-  Future<bool> notifyStudents(String id, {bool correction = false}) async {
-    notified.add((id, correction));
-    return true;
-  }
 }
 
 class Faux {

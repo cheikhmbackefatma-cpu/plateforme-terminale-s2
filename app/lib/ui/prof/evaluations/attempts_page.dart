@@ -21,8 +21,11 @@ class AttemptsPage extends StatefulWidget {
     required this.repo,
     required this.classes,
     required this.evaluationId,
+    this.profName = '',
   });
 
+  /// Nom écrit sur la feuille de notes.
+  final String profName;
   final EvaluationRepository repo;
   final ClassRepository classes;
   final String evaluationId;
@@ -119,9 +122,16 @@ class _AttemptsPageState extends State<AttemptsPage> {
       await showDialog<void>(
         context: context,
         builder: (_) => NotesPrintDialog(
-          titre: e.title,
-          classe: classe?.name ?? '',
-          date: e.opensAt,
+          store: widget.repo.store,
+          enTete: (
+            etablissement: '',
+            professeur: widget.profName,
+            classe: classe?.name ?? '',
+            annee: classe?.schoolYear ?? '',
+            titre: e.title,
+            date: e.opensAt,
+            dureeMinutes: e.durationMinutes,
+          ),
           lignes: [
             for (final l in lignes)
               (name: nomPropre(l.name), note: l.note, remark: l.remark),
@@ -260,6 +270,11 @@ class _AttemptsPageState extends State<AttemptsPage> {
               ],
             ),
           ),
+        if (r.incidents.isNotEmpty)
+          const PopupMenuItem(
+            value: 'incidents',
+            child: Text('Détail des incidents', style: TextStyle(fontSize: 17)),
+          ),
         if (reopened)
           const PopupMenuItem(
             value: 'annuler',
@@ -273,6 +288,13 @@ class _AttemptsPageState extends State<AttemptsPage> {
         await _open(r);
       case 'renvoyer':
         await _reopen(r);
+      case 'incidents':
+        if (mounted) {
+          await showDialog<void>(
+            context: context,
+            builder: (_) => IncidentsDialog(row: r),
+          );
+        }
       case 'annuler':
         await _cancelReopen(r);
     }
@@ -289,9 +311,7 @@ class _AttemptsPageState extends State<AttemptsPage> {
       if (r.late) 'commencée après la fermeture',
       ?paperStatusLabel(r),
       if (isWebAttempt(r.incidents)) webAttemptLabel,
-      if (realIncidents(r.incidents).isNotEmpty)
-        '${realIncidents(r.incidents).length} incident(s) : '
-            '${realIncidents(r.incidents).map(incidentLabel).join(' ; ')}',
+      ...incidentSummary(r.incidents),
     ].join(' · ');
     const sub = TextStyle(color: Maquette.grey, fontSize: 14);
     return Material(
@@ -342,6 +362,11 @@ class _AttemptsPageState extends State<AttemptsPage> {
                       )
                     else
                       Text(details, style: sub),
+                    if (!reopened && r.submitReason == 'incident')
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: ReopenButton(onPressed: () => _reopen(r)),
+                      ),
                   ],
                 ),
               ),

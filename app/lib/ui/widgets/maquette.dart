@@ -266,7 +266,10 @@ class FigureTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.symmetric(horizontal: centered ? 6 : 14, vertical: 10),
     decoration: BoxDecoration(
-      color: Maquette.greyBg,
+      color: isDesktop(context) ? Colors.white : Maquette.greyBg,
+      border: isDesktop(context)
+          ? const Border.fromBorderSide(desktopLine)
+          : null,
       borderRadius: BorderRadius.circular(14),
     ),
     child: Column(
