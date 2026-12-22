@@ -9,10 +9,10 @@ import '../../../data/models.dart';
 import '../../../domain/evaluation_package.dart';
 import '../../../domain/exercise.dart';
 import '../../../domain/paper.dart';
-import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 import '../../desktop.dart';
 import '../../desktop_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/date_heure.dart';
 import '../../widgets/maquette.dart';
 import '../../widgets/math_text.dart';
 import 'prevenir_whatsapp.dart';
@@ -54,8 +54,15 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
   /// Ordinateur : recherche d'exercice et chapitres ouverts ou fermés à la main.
   String _search = '';
   final _chapterOpen = <int, bool>{};
-  DateTime _opens = DateTime.now().add(const Duration(days: 1));
-  DateTime _closes = DateTime.now().add(const Duration(days: 2));
+  DateTime _opens = _dansJours(1);
+  DateTime _closes = _dansJours(2);
+
+  /// Même heure, sans les minutes : « 16 h 00 » plutôt que « 16 h 48 ».
+  static DateTime _dansJours(int n) {
+    final d = DateTime.now();
+    return DateTime(d.year, d.month, d.day + n, d.hour);
+  }
+
   bool _shuffle = true;
   String _rule = 'soumettre';
   bool _paper = false;
@@ -116,22 +123,6 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  Future<DateTime?> _pickDateTime(DateTime initial) async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
-    if (d == null || !mounted) return null;
-    final t = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-    );
-    if (t == null) return null;
-    return DateTime(d.year, d.month, d.day, t.hour, t.minute);
   }
 
   String? _problem() {
@@ -540,19 +531,10 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
   Widget _dateField(String label, DateTime value, ValueChanged<DateTime> set) =>
       Labeled(
         label,
-        child: InkWell(
-          borderRadius: desktopRadius,
-          onTap: () async {
-            final d = await _pickDateTime(value);
-            if (d != null) setState(() => set(d));
-          },
-          child: InputDecorator(
-            decoration: const InputDecoration(
-              suffixIcon: Icon(Icons.calendar_today, size: 18),
-              suffixIconConstraints: BoxConstraints(minWidth: 40),
-            ),
-            child: Text(_jour(value)),
-          ),
+        child: DateHeureField(
+          key: Key(label),
+          value: value,
+          onChanged: (d) => setState(() => set(d)),
         ),
       );
 
@@ -1107,28 +1089,10 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                         Text('$_duration min'),
                       ],
                     ),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.event),
-                          label: Text('Ouverture : ${formatDate(_opens)}'),
-                          onPressed: () async {
-                            final d = await _pickDateTime(_opens);
-                            if (d != null) setState(() => _opens = d);
-                          },
-                        ),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.event_busy),
-                          label: Text('Fermeture : ${formatDate(_closes)}'),
-                          onPressed: () async {
-                            final d = await _pickDateTime(_closes);
-                            if (d != null) setState(() => _closes = d);
-                          },
-                        ),
-                      ],
-                    ),
+                    _dateField('Ouverture', _opens, (d) => _opens = d),
+                    const SizedBox(height: 16),
+                    _dateField('Fermeture', _closes, (d) => _closes = d),
+                    gap,
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
