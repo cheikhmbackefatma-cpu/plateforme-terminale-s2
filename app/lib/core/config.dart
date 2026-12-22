@@ -13,6 +13,12 @@ class AppConfig {
     defaultValue: 'tel.plateforme-s2.invalid',
   );
 
+  /// Version fabriquée (commit GitHub), affichée dans Mon profil.
+  static const appBuild = String.fromEnvironment('APP_BUILD');
+  static String get buildLabel => appBuild.isEmpty
+      ? 'développement'
+      : appBuild.substring(0, appBuild.length < 7 ? appBuild.length : 7);
+
   /// Notifications (Firebase Cloud Messaging) : valeurs publiques du projet Firebase,
   /// facultatives. Sans elles, l'app fonctionne sans notifications.
   static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');

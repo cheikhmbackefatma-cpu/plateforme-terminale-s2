@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config.dart';
 import '../../data/auth_repository.dart';
 import '../../data/models.dart';
 import '../../domain/tracking.dart';
@@ -206,6 +207,15 @@ class _ProfilPageState extends State<ProfilPage> {
               icon: const Icon(Icons.logout),
               label: const Text('Se déconnecter'),
               onPressed: () => signOutEleve(context, s),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Center(
+                child: SelectableText(
+                  'Version ${AppConfig.buildLabel}',
+                  style: const TextStyle(color: Maquette.grey, fontSize: 12.5),
+                ),
+              ),
             ),
           ];
           return MaquettePage(
