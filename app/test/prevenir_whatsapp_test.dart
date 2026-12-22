@@ -75,7 +75,7 @@ class EvalsPublication extends FauxEvals {
     String accessCode,
   ) async => 48 * 1024;
   @override
-  Future<bool> notifyStudents(String evaluationId) async => false;
+  Future<String?> notifyStudents(String evaluationId) async => null;
 }
 
 /// Le bouton « Publier » tourne derrière la fenêtre : pumpAndSettle n'en

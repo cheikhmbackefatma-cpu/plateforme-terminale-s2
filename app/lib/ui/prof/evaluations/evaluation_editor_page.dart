@@ -199,8 +199,10 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
         final size = await widget.repo.publish(info, _selected, _code.text);
         _published = true;
         _withdrawn = false;
-        final notified =
-            firstPublish && await widget.repo.notifyStudents(info.id);
+        // null = pas de notification à envoyer (republication) ou envoi réussi.
+        final notifyError =
+            firstPublish ? await widget.repo.notifyStudents(info.id) : null;
+        final notified = firstPublish && notifyError == null;
         final canNotify = !info.isClosed(DateTime.now());
         if (mounted) {
           await showDialog<void>(
@@ -221,6 +223,16 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                       padding: EdgeInsets.only(top: 8),
                       child: Text(
                         '🔔 Les élèves de la classe ont reçu une notification.',
+                      ),
+                    ),
+                  if (notifyError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: SelectableText(
+                        '⚠️ Notification non envoyée : $notifyError',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
                   const SizedBox(height: 12),

@@ -66,6 +66,7 @@ class _ProfilPageState extends State<ProfilPage> {
     }
 
     await Future.wait([
+      part(() async => s.push?.resync()),
       part(() async => _classes = await s.classes.myClasses()),
       part(() async {
         final d = await s.tracking.mine(me.id, me.fullName);
@@ -100,7 +101,7 @@ class _ProfilPageState extends State<ProfilPage> {
         ],
       ),
       body: ListenableBuilder(
-        listenable: s.sync,
+        listenable: Listenable.merge([s.sync, ?s.push?.status]),
         builder: (context, _) {
           final desktop = isDesktop(context);
           final header = [
@@ -167,6 +168,15 @@ class _ProfilPageState extends State<ProfilPage> {
                 value: s.sync.pending == 0 ? 'Aucune' : '${s.sync.pending}',
                 onTap: null,
               ),
+              if (s.push?.status.value case final push?)
+                (
+                  icon: push.startsWith('Activées')
+                      ? Icons.notifications_active
+                      : Icons.notifications_off,
+                  label: 'Notifications',
+                  value: push,
+                  onTap: null,
+                ),
             ]),
             const Padding(
               padding: EdgeInsets.fromLTRB(4, 0, 4, 14),
