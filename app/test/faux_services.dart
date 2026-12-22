@@ -215,14 +215,35 @@ class FauxEvals extends EvaluationRepository {
     : super(c, store, ExerciseRepository(c));
   final bool prof;
 
+  /// Évaluations retirées ou remises pendant le test.
+  final withdrawnIds = <String>{};
+
+  EvaluationInfo _current(EvaluationInfo e) => EvaluationInfo.fromJson({
+    ...e.toJson(),
+    if (withdrawnIds.contains(e.id)) 'withdrawn_at': now.toIso8601String(),
+  });
+
   @override
-  Future<List<EvaluationInfo>> listAll() async => evaluations;
+  Future<List<EvaluationInfo>> listAll() async => [
+    for (final e in evaluations) _current(e),
+  ];
+  @override
+  Future<void> withdraw(String id) async => withdrawnIds.add(id);
+  @override
+  Future<void> restore(EvaluationInfo e) async => withdrawnIds.remove(e.id);
+  @override
+  Future<String?> accessCode(String id) async => 'K7M3PX9A';
+  @override
+  Future<List<String>> exerciseIds(String evaluationId) async => ['x0'];
+  @override
+  Future<bool> hasAttempts(String evaluationId) async =>
+      allAttempts.any((a) => a.evaluationId == evaluationId);
   @override
   Future<List<AttemptRow>> attempts({String? evaluationId}) async =>
       allAttempts.where((a) => prof || a.studentId == 's3').toList();
   @override
   Future<EvaluationInfo> get(String id) async =>
-      evaluations.firstWhere((e) => e.id == id);
+      _current(evaluations.firstWhere((e) => e.id == id));
   @override
   Future<Set<String>> openReopens() async => {'p3'};
   @override

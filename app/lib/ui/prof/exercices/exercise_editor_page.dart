@@ -51,7 +51,10 @@ class _ExerciseEditorPageState extends State<ExerciseEditorPage> {
       final chapters = await widget.repo.chapters();
       final exercise = widget.exerciseId != null
           ? await widget.repo.load(widget.exerciseId!)
-          : widget.draft ?? Exercise(chapterId: chapters.first.id);
+          : widget.draft ??
+                Exercise(
+                  chapterId: Chapter.defaultId(chapters) ?? chapters.first.id,
+                );
       setState(() {
         _chapters = chapters;
         _exercise = exercise;
@@ -336,7 +339,9 @@ class _ExerciseEditorPageState extends State<ExerciseEditorPage> {
                   ),
                   gap,
                   Labeled(
-                    'Chapitre',
+                    Chapter.defaultId(_chapters) == null
+                        ? 'Chapitre'
+                        : 'Chapitre (facultatif)',
                     child: DropdownButtonFormField<int>(
                       initialValue: e.chapterId,
                       isExpanded: true,
@@ -519,7 +524,11 @@ class _ExerciseEditorPageState extends State<ExerciseEditorPage> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           DropdownMenu<int>(
-                            label: const Text('Chapitre'),
+                            label: Text(
+                              Chapter.defaultId(_chapters) == null
+                                  ? 'Chapitre'
+                                  : 'Chapitre (facultatif)',
+                            ),
                             initialSelection: e.chapterId,
                             dropdownMenuEntries: [
                               for (final c in _chapters)

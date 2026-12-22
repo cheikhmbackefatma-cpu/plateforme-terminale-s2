@@ -46,7 +46,10 @@ class _AiImportPageState extends State<AiImportPage> {
     exercise: _source.text.trim().isEmpty
         ? '(voir le fichier joint : photo ou PDF)'
         : _source.text.trim(),
-    chapter: _chapters.where((c) => c.id == _chapterId).firstOrNull?.title,
+    chapter: _chapters
+        .where((c) => c.id == _chapterId && !c.isNone)
+        .firstOrNull
+        ?.title,
     questionCount: _count,
   );
 
@@ -55,7 +58,8 @@ class _AiImportPageState extends State<AiImportPage> {
       final r = parseAiResponse(
         _response.text,
         chapters: _chapters,
-        defaultChapterId: _chapterId ?? _chapters.first.id,
+        defaultChapterId:
+            _chapterId ?? Chapter.defaultId(_chapters) ?? _chapters.first.id,
       );
       if (_chapterId != null) r.exercise.chapterId = _chapterId!;
       setState(() => _error = null);

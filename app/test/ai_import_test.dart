@@ -12,6 +12,17 @@ AiImportResult parse(String s) =>
     parseAiResponse(s, chapters: chapters, defaultChapterId: 1);
 
 void main() {
+  test('« Sans chapitre précis » n\'est jamais deviné par rapprochement', () {
+    final r = parseAiResponse(
+      '{"titre":"T","chapitre":"Calcul précis","questions":'
+      '[{"type":"vrai_faux","enonce":"a","reponse":true}]}',
+      chapters: const [Chapter(99, 'Sans chapitre précis')],
+      defaultChapterId: 4,
+    );
+    expect(r.suggestedChapter, isNull);
+    expect(r.exercise.chapterId, 4);
+  });
+
   test('consigne : contient l\'exercice et le format JSON', () {
     final p = buildAiPrompt(
       exercise: 'Étudier f(x) = ln(x)/x',

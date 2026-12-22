@@ -166,6 +166,12 @@ Les copies sont dans le stockage `copies`, chaque élève ne peut déposer que d
 propre dossier, et seul le prof peut les lire toutes. pdf.js (lecture des PDF sur le web)
 est livré avec l'app dans `app/web/pdfjs/` (licence Apache 2.0), sans CDN.
 
+## Chapitre facultatif
+Un exercice ou un devoir PDF peut être déposé sans choisir de chapitre : il est rangé dans
+la rubrique « Sans chapitre précis » (migration 13), visible dans la banque, l'éditeur
+d'évaluation, l'entraînement et la grille de suivi. Tant que la migration n'est pas
+exécutée, l'application demande de choisir un chapitre.
+
 ## Suivi des élèves
 - **Prof → Suivi → Grille de suivi** : une ligne par élève, une colonne par évaluation
   (ordre chronologique), case rouge sous 10, orange de 10 à 14, verte au-dessus, vide si

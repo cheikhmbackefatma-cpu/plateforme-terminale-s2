@@ -315,7 +315,7 @@ Chapter? _matchChapter(String? name, List<Chapter> chapters) {
   final words = n.split(' ').where((w) => w.length > 4).toSet();
   Chapter? best;
   var bestScore = 0;
-  for (final c in chapters) {
+  for (final c in chapters.where((c) => !c.isNone)) {
     final cw = norm(c.title).split(' ').where((w) => w.length > 4);
     final score = cw
         .where((w) => words.any((x) => x.startsWith(w.substring(0, 5))))
