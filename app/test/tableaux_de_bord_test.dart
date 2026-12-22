@@ -33,7 +33,8 @@ void main() {
     expect(tabIndexFor('/prof', profTabs), 0);
     expect(tabIndexFor('/prof/bacsen/x/modifier', profTabs), 3);
     expect(tabIndexFor('/prof/classe/1', profTabs), 0);
-    expect(tabIndexFor('/eleve/profil', eleveTabs), 4);
+    expect(tabIndexFor('/eleve/profil', phoneTabs(eleveTabs)), 4);
+    expect(phoneTabs(profTabs), hasLength(5));
   });
 
   test('titres courts des colonnes', () {

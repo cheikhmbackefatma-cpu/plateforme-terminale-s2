@@ -22,6 +22,7 @@ supabase/   Schéma SQL (migrations), règles d'accès, fonctions serveur, tests
 | + | Version élève iPhone dans Safari (site installable, mode avion) | ✅ (à essayer sur un vrai iPhone) |
 | + | Connexion des élèves vue par le prof : en ligne, dernière connexion, mot de passe provisoire, copies pas envoyées (migration 10) | ✅ |
 | + | BacSen : épreuves du bac et corrections par année (migration 11), tableaux de bord, menu du bas, profil de l'élève | ✅ |
+| + | DevSen : devoirs de lycées et corrections, avec une description libre (migration 14) | ✅ |
 
 ## Mise en route (une seule fois)
 
@@ -110,6 +111,12 @@ Sinon il est réservé aux évaluations notées et ses corrigés restent sur le 
   téléchargement garde une épreuve et sa correction pour les lire sans internet.
 - À installer : migration `20261221000011_bacsen.sql`, puis redéployer `notify-class`
   pour la notification (sans elle, la publication marche quand même).
+
+## DevSen (devoirs de lycées)
+- Le prof publie un devoir en PDF avec une description libre (lycée, numéro, année…) et sa
+  correction ; les élèves le lisent comme une épreuve de BacSen, le plus récent d'abord.
+- Téléphone : onglet BacSen, puis « DevSen » en haut. Ordinateur : menu de gauche.
+- À installer : migration `20261222000014_devsen.sql`.
 
 ## Évaluations hors ligne
 1. Le prof compose l'évaluation (classe, dates, durée, exercices, clé d'accès) et la

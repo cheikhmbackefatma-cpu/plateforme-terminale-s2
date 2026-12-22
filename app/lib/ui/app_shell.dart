@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/local/local_store.dart';
+import '../domain/bac_paper.dart' show bacsenArea;
+import '../domain/dev_paper.dart' show devsenArea;
 import 'desktop.dart';
 import 'widgets/maquette.dart';
 import 'widgets/marque.dart';
@@ -65,17 +67,19 @@ const profShortcuts = <ShellTab>[
   (route: '/prof/connectivite', icon: Icons.wifi, label: 'Connectivité'),
 ];
 
-const profTabs = <ShellTab>[
+final profTabs = <ShellTab>[
   (route: '/prof', icon: Icons.home, label: 'Accueil'),
   (route: '/prof/evaluations', icon: Icons.assignment, label: 'Évaluations'),
   (route: '/prof/exercices', icon: Icons.library_books, label: 'Exercices'),
-  (route: '/prof/bacsen', icon: Icons.school, label: 'BacSen'),
+  (route: '/prof/bacsen', icon: Icons.school, label: bacsenArea.name),
+  (route: '/prof/devsen', icon: Icons.history_edu, label: devsenArea.name),
   (route: '/prof/suivi', icon: Icons.insights, label: 'Suivi'),
 ];
 
-const eleveTabs = <ShellTab>[
+final eleveTabs = <ShellTab>[
   (route: '/eleve', icon: Icons.home, label: 'Accueil'),
-  (route: '/eleve/bacsen', icon: Icons.school, label: 'BacSen'),
+  (route: '/eleve/bacsen', icon: Icons.school, label: bacsenArea.name),
+  (route: '/eleve/devsen', icon: Icons.history_edu, label: devsenArea.name),
   (
     route: '/eleve/entrainement',
     icon: Icons.fitness_center,
@@ -85,6 +89,18 @@ const eleveTabs = <ShellTab>[
   (route: '/eleve/profil', icon: Icons.account_circle, label: 'Profil'),
 ];
 
+/// Le menu du bas (téléphone) n'a de place que pour cinq onglets : DevSen
+/// s'y ouvre depuis l'onglet BacSen.
+const phoneParentTab = {
+  '/prof/devsen': '/prof/bacsen',
+  '/eleve/devsen': '/eleve/bacsen',
+};
+
+List<ShellTab> phoneTabs(List<ShellTab> tabs) => [
+  for (final t in tabs)
+    if (!phoneParentTab.containsKey(t.route)) t,
+];
+
 /// Onglet correspondant à une adresse ; l'accueil (premier) par défaut.
 int tabIndexFor(String location, List<ShellTab> tabs) {
   for (var i = 1; i < tabs.length; i++) {
@@ -92,6 +108,16 @@ int tabIndexFor(String location, List<ShellTab> tabs) {
     if (location == r || location.startsWith('$r/')) return i;
   }
   return 0;
+}
+
+/// Onglet du téléphone : une page sans onglet à elle garde celui qui l'ouvre.
+int phoneTabIndexFor(String location, List<ShellTab> phoneTabs) {
+  for (final e in phoneParentTab.entries) {
+    if (location == e.key || location.startsWith('${e.key}/')) {
+      return tabIndexFor(e.value, phoneTabs);
+    }
+  }
+  return tabIndexFor(location, phoneTabs);
 }
 
 /// Menu bleu à gauche sur ordinateur ; rien sur téléphone. La page garde sa
@@ -323,8 +349,8 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = menu.tabs;
-    final index = tabIndexFor(location, tabs);
+    final tabs = phoneTabs(menu.tabs);
+    final index = phoneTabIndexFor(location, tabs);
     // Bouton « retour » d'Android : d'un onglet, on revient à l'accueil.
     return PopScope(
       canPop: index == 0,

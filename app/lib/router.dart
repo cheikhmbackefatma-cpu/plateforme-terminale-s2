@@ -5,15 +5,20 @@ import 'data/session.dart';
 import 'domain/attempt.dart';
 import 'domain/evaluation_package.dart';
 import 'domain/exercise.dart';
+import 'data/paper_repository.dart';
+import 'domain/bac_paper.dart';
+import 'domain/pdf_paper.dart';
+import 'domain/dev_paper.dart';
 import 'services.dart';
 import 'ui/app_shell.dart';
 import 'ui/desktop.dart';
 import 'ui/auth/login_page.dart';
 import 'ui/auth/password_pages.dart';
 import 'ui/bacsen/bac_editor_page.dart';
-import 'ui/bacsen/bac_paper_page.dart';
-import 'ui/bacsen/bacsen_page.dart';
+import 'ui/devsen/dev_editor_page.dart';
 import 'ui/eleve/eleve_home_page.dart';
+import 'ui/epreuves/paper_list_page.dart';
+import 'ui/epreuves/paper_page.dart';
 import 'ui/eleve/entrainement/practice_pages.dart';
 import 'ui/eleve/evaluations/correction_page.dart';
 import 'data/evaluation_repository.dart';
@@ -108,14 +113,37 @@ GoRouter buildRouter(AppServices s) {
         ),
       );
 
-  GoRoute bacPaper([List<RouteBase> routes = const []]) => GoRoute(
-    path: ':id',
-    builder: (_, state) => BacPaperPage(
-      repo: s.bac,
-      id: state.pathParameters['id']!,
-      correctionFirst: state.uri.queryParameters['partie'] == 'correction',
+  // BacSen et DevSen : liste, lecture, et pour le prof
+  // ([editor]) publication et modification.
+  GoRoute papers<T extends PdfPaper>(
+    PaperRepository<T> repo,
+    PaperArea<T> area, {
+    Widget Function(String? id)? editor,
+  }) => GoRoute(
+    path: '${editor == null ? '/eleve' : '/prof'}/${area.path}',
+    pageBuilder: tab(
+      (_) => PaperListPage<T>(repo: repo, area: area, isProf: editor != null),
     ),
-    routes: routes,
+    routes: [
+      if (editor != null)
+        GoRoute(path: 'nouveau', builder: (_, _) => editor(null)),
+      GoRoute(
+        path: ':id',
+        builder: (_, state) => PaperPage(
+          repo: repo,
+          area: area,
+          id: state.pathParameters['id']!,
+          correctionFirst: state.uri.queryParameters['partie'] == 'correction',
+        ),
+        routes: [
+          if (editor != null)
+            GoRoute(
+              path: 'modifier',
+              builder: (_, state) => editor(state.pathParameters['id']),
+            ),
+        ],
+      ),
+    ],
   );
 
   return GoRouter(
@@ -207,11 +235,8 @@ GoRouter buildRouter(AppServices s) {
               ),
             ],
           ),
-          GoRoute(
-            path: '/eleve/bacsen',
-            pageBuilder: tab((_) => BacsenPage(repo: s.bac)),
-            routes: [bacPaper()],
-          ),
+          papers(s.bac, bacsenArea),
+          papers(s.dev, devsenArea),
           GoRoute(
             path: '/eleve/entrainement',
             pageBuilder: tab((_) => PracticeHomePage(repo: s.exercises)),
@@ -361,24 +386,15 @@ GoRouter buildRouter(AppServices s) {
               ),
             ],
           ),
-          GoRoute(
-            path: '/prof/bacsen',
-            pageBuilder: tab((_) => BacsenPage(repo: s.bac, isProf: true)),
-            routes: [
-              GoRoute(
-                path: 'nouvelle',
-                builder: (_, _) => BacEditorPage(repo: s.bac),
-              ),
-              bacPaper([
-                GoRoute(
-                  path: 'modifier',
-                  builder: (_, state) => BacEditorPage(
-                    repo: s.bac,
-                    paperId: state.pathParameters['id'],
-                  ),
-                ),
-              ]),
-            ],
+          papers(
+            s.bac,
+            bacsenArea,
+            editor: (id) => BacEditorPage(repo: s.bac, paperId: id),
+          ),
+          papers(
+            s.dev,
+            devsenArea,
+            editor: (id) => DevEditorPage(repo: s.dev, paperId: id),
           ),
           GoRoute(
             path: '/prof/suivi',
