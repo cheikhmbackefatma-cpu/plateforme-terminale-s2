@@ -383,6 +383,10 @@ class StatusTag extends StatelessWidget {
     : bg = const Color(0xFFFCE3B6),
       fg = const Color(0xFF7A3D00);
 
+  const StatusTag.off(this.label, {super.key})
+    : bg = const Color(0xFFE4E6EB),
+      fg = const Color(0xFF4A4F5C);
+
   const StatusTag.neutral(this.label, {super.key})
     : bg = maquetteTint,
       fg = maquetteTintText;

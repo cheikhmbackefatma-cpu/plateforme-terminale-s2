@@ -46,7 +46,7 @@ do $$ begin
   assert (select count(*) from exercises) = 1, 'élève voit un exercice non autorisé';
   assert (select count(*) from questions) = 1, 'élève voit des questions d''évaluation';
   assert (select count(*) from question_keys) = 1, 'élève voit des corrigés d''évaluation';
-  assert (select count(*) from chapters) = 12, 'chapitres';
+  assert (select count(*) from chapters) = 13, 'chapitres';
 end $$;
 do $$ begin
   begin perform public.save_exercise('{"chapter_id":1,"title":"x"}'::jsonb); raise exception 'ECHEC élève écrit';

@@ -289,18 +289,18 @@ class PanelTitle extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 14),
     child: Row(
       children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-          ),
+        Text(
+          title,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
+        const SizedBox(width: 12),
         if (trailing != null)
-          Flexible(
+          Expanded(
             child: Text(
               trailing!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
               style: const TextStyle(color: Maquette.grey),
             ),
           ),

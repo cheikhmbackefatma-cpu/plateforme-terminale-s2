@@ -27,6 +27,17 @@ class Chapter {
 
   factory Chapter.fromJson(Map<String, dynamic> j) =>
       Chapter(j['id'] as int, j['title'] as String);
+
+  /// Rubrique « Sans chapitre précis » (migration 13), pour un devoir qui
+  /// couvre plusieurs chapitres.
+  static const noneId = 99;
+
+  bool get isNone => id == noneId;
+
+  /// Chapitre retenu quand le prof n'en précise pas ; null si la rubrique
+  /// n'existe pas encore dans la base.
+  static int? defaultId(List<Chapter> chapters) =>
+      chapters.any((c) => c.isNone) ? noneId : null;
 }
 
 class Choice {

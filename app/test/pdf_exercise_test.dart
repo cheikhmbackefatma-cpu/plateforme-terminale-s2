@@ -28,9 +28,13 @@ class FakeRepo extends ExerciseRepository {
   final saved = <Map<String, dynamic>>[];
   final uploaded = <String>[];
 
+  /// Base où la migration « Sans chapitre précis » n'est pas encore passée.
+  bool ancienneBase = false;
+
   @override
-  Future<List<Chapter>> chapters() async => const [
-    Chapter(4, 'Fonctions logarithmes'),
+  Future<List<Chapter>> chapters() async => [
+    const Chapter(4, 'Fonctions logarithmes'),
+    if (!ancienneBase) const Chapter(99, 'Sans chapitre précis'),
   ];
 
   @override
@@ -48,6 +52,7 @@ class FakeRepo extends ExerciseRepository {
 
 void main() {
   final repo = FakeRepo();
+  final ancien = FakeRepo()..ancienneBase = true;
   final client = SupabaseClient('http://localhost', 'test');
 
   test('un exercice PDF sans question peut être publié', () {
@@ -91,7 +96,34 @@ void main() {
     expect(saved['title'], 'Bac 2024');
     expect(saved['status'], 'publie');
     expect(saved['questions'], isEmpty);
+    // Chapitre non précisé : jamais rangé d'office dans un vrai chapitre.
+    expect(saved['chapter_id'], Chapter.noneId);
     expect((saved['images'] as List).length, 2);
+  });
+
+  testWidgets('ancienne base : le prof doit choisir le chapitre', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfExercisePage(
+          repo: ancien,
+          pick: () async => (name: 'Bac.pdf', bytes: Uint8List(4)),
+          convert: (_) async => [page],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choisir le PDF de l\'exercice'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Publier'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choisissez un chapitre.'), findsOneWidget);
+    expect(ancien.uploaded, isEmpty);
+    expect(ancien.saved, isEmpty);
   });
 
   testWidgets('en évaluation, l\'élève ouvre le PDF en plein écran', (

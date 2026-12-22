@@ -21,6 +21,9 @@ String messageErreur(Object error) {
   if (error is PostgrestException) {
     if (error.code == 'P0002') return 'Code d\'invitation invalide ou fermé.';
     if (error.code == '42501') return 'Action non autorisée.';
+    if (error.code == 'PGRST202') {
+      return 'Cette action demande une mise à jour de la base de données.';
+    }
     return error.message;
   }
   if (error is FunctionException) {
