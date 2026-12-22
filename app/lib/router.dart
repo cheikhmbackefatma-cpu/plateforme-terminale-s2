@@ -75,7 +75,9 @@ GoRouter buildRouter(AppServices s) {
       (context, state) =>
           NoTransitionPage(key: state.pageKey, child: build(context));
 
+  final menuOpen = MenuOpen(s.evaluations.store);
   final profMenu = AppMenu(
+    open: menuOpen,
     tabs: profTabs,
     shortcuts: profShortcuts,
     role: 'Professeur',
@@ -83,6 +85,7 @@ GoRouter buildRouter(AppServices s) {
     onSignOut: (_) => session.auth.signOut(),
   );
   final eleveMenu = AppMenu(
+    open: menuOpen,
     tabs: eleveTabs,
     role: 'Élève',
     userName: () => session.profile?.fullName ?? '',

@@ -1,11 +1,43 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/local/local_store.dart';
 import 'desktop.dart';
 import 'widgets/maquette.dart';
 import 'widgets/marque.dart';
 
 typedef ShellTab = ({String route, IconData icon, String label});
+
+/// Menu de gauche ouvert (icônes et noms) ou réduit (icônes seules). Le choix
+/// est gardé sur l'appareil.
+class MenuOpen extends ValueNotifier<bool> {
+  MenuOpen(this._store) : super(true) {
+    _restore();
+  }
+
+  static const _key = 'menu_ouvert';
+  final LocalStore _store;
+  bool _touched = false;
+
+  Future<void> _restore() async {
+    try {
+      final saved = await _store.read(_key);
+      if (!_touched && saved != null) value = saved == 'true';
+    } catch (_) {
+      // Réglage de confort : sans lui, le menu reste ouvert.
+    }
+  }
+
+  Future<void> toggle() async {
+    _touched = true;
+    value = !value;
+    try {
+      await _store.write(_key, '$value');
+    } catch (_) {
+      // Le choix vaut alors jusqu'à la fermeture de l'application.
+    }
+  }
+}
 
 /// Ce que le menu affiche : les onglets, et sur ordinateur les raccourcis
 /// supplémentaires, le nom de la personne et la déconnexion.
@@ -16,8 +48,10 @@ class AppMenu {
     required this.role,
     required this.userName,
     required this.onSignOut,
+    required this.open,
   });
 
+  final MenuOpen open;
   final List<ShellTab> tabs;
   final List<ShellTab> shortcuts;
   final String role;
@@ -101,123 +135,175 @@ class _SideMenu extends StatelessWidget {
   final String location;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Material(
+    color: Maquette.blue,
+    child: SafeArea(
+      right: false,
+      child: ValueListenableBuilder(
+        valueListenable: menu.open,
+        builder: (context, open, _) =>
+            SizedBox(width: open ? 244 : 76, child: _content(context, open)),
+      ),
+    ),
+  );
+
+  Widget _content(BuildContext context, bool open) {
     final shortcut = menu.shortcuts.indexWhere((t) => t.route == location);
     final tab = shortcut >= 0 ? -1 : tabIndexFor(location, menu.tabs);
     const discreet = TextStyle(color: Colors.white70, fontSize: 13);
-    return Material(
-      color: Maquette.blue,
-      child: SafeArea(
-        right: false,
-        child: SizedBox(
-          width: 244,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(18, 20, 12, 22),
-                child: Row(
-                  children: [
-                    LogoBacEnPoche(size: 48, onBlue: true),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: ExcludeSemantics(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: NomBacEnPoche(size: 22),
-                        ),
-                      ),
+    const logo = LogoBacEnPoche(size: 44, onBlue: true);
+    final toggle = IconButton(
+      tooltip: open ? 'Réduire le menu' : 'Ouvrir le menu',
+      color: Colors.white,
+      icon: Icon(open ? Icons.menu_open : Icons.menu),
+      onPressed: menu.open.toggle,
+    );
+    final logout = IconButton(
+      tooltip: 'Se déconnecter',
+      color: Colors.white,
+      icon: const Icon(Icons.logout),
+      onPressed: () => menu.onSignOut(context),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 8, 22),
+            child: Row(
+              children: [
+                logo,
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: ExcludeSemantics(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: NomBacEnPoche(size: 22),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final (i, t) in menu.tabs.indexed)
-                      _SideItem(tab: t, selected: i == tab),
-                    if (menu.shortcuts.isNotEmpty)
-                      const Padding(
+                toggle,
+              ],
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 20, 0, 10),
+            child: Column(children: [logo, const SizedBox(height: 8), toggle]),
+          ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: [
+              for (final (i, t) in menu.tabs.indexed)
+                _SideItem(tab: t, selected: i == tab, open: open),
+              if (menu.shortcuts.isNotEmpty)
+                open
+                    ? const Padding(
                         padding: EdgeInsets.fromLTRB(14, 20, 0, 6),
                         child: Text('Mes élèves', style: discreet),
-                      ),
-                    for (final (i, t) in menu.shortcuts.indexed)
-                      _SideItem(tab: t, selected: i == shortcut),
-                  ],
-                ),
-              ),
-              const Divider(height: 1, color: Colors.white24),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            menu.userName(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(menu.role, style: discreet),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Se déconnecter',
-                      color: Colors.white,
-                      icon: const Icon(Icons.logout),
-                      onPressed: () => menu.onSignOut(context),
-                    ),
-                  ],
-                ),
-              ),
+                      )
+                    : const Divider(height: 24, color: Colors.white24),
+              for (final (i, t) in menu.shortcuts.indexed)
+                _SideItem(tab: t, selected: i == shortcut, open: open),
             ],
           ),
         ),
-      ),
+        const Divider(height: 1, color: Colors.white24),
+        if (open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        menu.userName(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(menu.role, style: discreet),
+                    ],
+                  ),
+                ),
+                logout,
+              ],
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: logout,
+          ),
+      ],
     );
   }
 }
 
 class _SideItem extends StatelessWidget {
-  const _SideItem({required this.tab, required this.selected});
+  const _SideItem({
+    required this.tab,
+    required this.selected,
+    required this.open,
+  });
 
   final ShellTab tab;
   final bool selected;
+  final bool open;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: ListTile(
-      dense: true,
-      selected: selected,
-      selectedTileColor: Colors.white,
-      selectedColor: Maquette.blue,
-      iconColor: Colors.white,
-      textColor: Colors.white,
-      hoverColor: Colors.white12,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-      horizontalTitleGap: 12,
-      leading: Icon(tab.icon),
-      title: Text(
-        tab.label,
-        style: TextStyle(
-          fontSize: 15.5,
-          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-        ),
-      ),
-      onTap: () => context.go(tab.route),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: open
+          ? ListTile(
+              dense: true,
+              selected: selected,
+              selectedTileColor: Colors.white,
+              selectedColor: Maquette.blue,
+              iconColor: Colors.white,
+              textColor: Colors.white,
+              hoverColor: Colors.white12,
+              shape: shape,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+              horizontalTitleGap: 12,
+              leading: Icon(tab.icon),
+              title: Text(
+                tab.label,
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                ),
+              ),
+              onTap: () => context.go(tab.route),
+            )
+          // Menu réduit : l'icône seule, son nom au passage de la souris.
+          : Semantics(
+              selected: selected,
+              child: IconButton(
+                tooltip: tab.label,
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(52, 48),
+                  shape: shape,
+                  backgroundColor: selected ? Colors.white : null,
+                  foregroundColor: selected ? Maquette.blue : Colors.white,
+                ),
+                icon: Icon(tab.icon),
+                onPressed: () => context.go(tab.route),
+              ),
+            ),
+    );
+  }
 }
 
 /// Écran avec le menu : en bas sur téléphone (maquette), à gauche sur

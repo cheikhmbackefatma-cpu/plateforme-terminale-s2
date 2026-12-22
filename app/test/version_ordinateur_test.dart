@@ -26,6 +26,7 @@ void main() {
   setUpAll(loadRealFonts);
   final prof = Faux(prof: true);
   final eleve = Faux(prof: false);
+  final profMenuReduit = Faux(prof: true);
   final logout = find.byTooltip('Se déconnecter');
 
   testWidgets('ordinateur : menu à gauche, gardé sur les écrans de détail', (
@@ -50,6 +51,30 @@ void main() {
     router.go('/prof/evaluations/nouveau');
     await tester.pumpAndSettle();
     expect(find.text('M. Diop'), findsNothing);
+  });
+
+  testWidgets('menu de gauche : réduit aux icônes, choix gardé', (
+    tester,
+  ) async {
+    final f = profMenuReduit;
+    for (final size in const [Size(1366, 768), Size(1000, 600)]) {
+      final router = await open(tester, f, size);
+      if (size.width > 1300) {
+        await tester.tap(find.byTooltip('Réduire le menu'));
+        await tester.pumpAndSettle();
+      }
+      // Deuxième ouverture de l'application : le menu est resté réduit.
+      expect(find.text('M. Diop'), findsNothing);
+      await tester.tap(find.byTooltip('Connectivité'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/prof/connectivite');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+    await open(tester, f, const Size(1366, 768));
+    await tester.tap(find.byTooltip('Ouvrir le menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('M. Diop'), findsOneWidget);
   });
 
   testWidgets('téléphone, même couché : menu du bas', (tester) async {
