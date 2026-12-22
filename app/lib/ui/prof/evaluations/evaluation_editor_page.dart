@@ -14,6 +14,7 @@ import '../../desktop_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/maquette.dart';
 import '../../widgets/math_text.dart';
+import 'prevenir_whatsapp.dart';
 
 /// Composition d'une évaluation : classe, dates, durée, exercices, clé d'accès.
 class EvaluationEditorPage extends StatefulWidget {
@@ -176,6 +177,7 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
         _published = true;
         final notified =
             firstPublish && await widget.repo.notifyStudents(info.id);
+        final canNotify = !info.isClosed(DateTime.now());
         if (mounted) {
           await showDialog<void>(
             context: context,
@@ -203,13 +205,29 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                     style: Theme.of(context).textTheme.headlineMedium
                         ?.copyWith(letterSpacing: 4),
                   ),
+                  if (canNotify) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Prévenez la classe : le message WhatsApp est déjà '
+                      'écrit, sans la clé. Vous choisissez le groupe.',
+                    ),
+                  ],
                 ],
               ),
               actions: [
-                FilledButton(
+                TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: const Text('Compris'),
                 ),
+                if (canNotify)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    icon: const Icon(Icons.chat, size: 20),
+                    label: const Text('Prévenir sur WhatsApp'),
+                    onPressed: () => prevenirSurWhatsApp(context, info),
+                  ),
               ],
             ),
           );

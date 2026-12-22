@@ -5,6 +5,7 @@ import '../../../data/evaluation_repository.dart';
 import '../../desktop.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 import '../../widgets/maquette.dart';
+import 'prevenir_whatsapp.dart';
 
 /// Liste des évaluations du prof.
 class EvaluationsPage extends StatefulWidget {
@@ -25,6 +26,43 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
     await context.push('/prof/evaluations/$id');
     if (mounted) _reload();
   }
+
+  /// « Copies », puis le menu ⋮ tant que l'évaluation n'est pas fermée.
+  Widget _actions(EvaluationInfo e, DateTime now) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      TextButton(
+        onPressed: () => context.push('/prof/evaluations/${e.id}/copies'),
+        child: const Text('Copies'),
+      ),
+      if (e.isClosed(now))
+        const SizedBox(width: 48)
+      else
+        PopupMenuButton<VoidCallback>(
+          tooltip: 'Autres actions',
+          onSelected: (action) => action(),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: () => prevenirSurWhatsApp(context, e),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.chat, color: Maquette.blue, size: 20),
+                  SizedBox(width: 10),
+                  Text(
+                    'Prévenir sur WhatsApp',
+                    style: TextStyle(
+                      color: Maquette.blue,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+    ],
+  );
 
   Widget _table(List<EvaluationInfo> list, DateTime now) => DesktopTable(
     columns: const [
@@ -56,15 +94,10 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
           ],
         ),
     ],
+    actionsWidth: 124,
     actions: [
       for (final e in list)
-        e.published
-            ? TextButton(
-                onPressed: () =>
-                    context.push('/prof/evaluations/${e.id}/copies'),
-                child: const Text('Copies'),
-              )
-            : const SizedBox.shrink(),
+        e.published ? _actions(e, now) : const SizedBox.shrink(),
     ],
   );
 
@@ -119,13 +152,8 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
                     'au ${formatDate(e.closesAt)}'
                     '${e.published ? '' : ' · brouillon'}',
                   ),
-                  trailing: e.published
-                      ? TextButton(
-                          onPressed: () =>
-                              context.push('/prof/evaluations/${e.id}/copies'),
-                          child: const Text('Copies'),
-                        )
-                      : null,
+                  contentPadding: const EdgeInsets.only(left: 16, right: 4),
+                  trailing: e.published ? _actions(e, now) : null,
                   onTap: () => _open(e.id),
                 ),
             ],
