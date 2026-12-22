@@ -158,8 +158,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('12,5 / 20'), findsOneWidget);
+    expect(find.text('12,50 / 20', findRichText: true), findsOneWidget);
     expect(find.text('Moyenne de la classe'), findsOneWidget);
-    expect(find.text('à corriger'), findsOneWidget);
+    expect(find.text('À corriger'), findsOneWidget);
   });
 }

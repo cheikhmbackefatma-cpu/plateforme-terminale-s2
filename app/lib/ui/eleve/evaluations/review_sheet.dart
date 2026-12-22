@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/exercise.dart';
+import '../../desktop.dart';
 import '../../widgets/maquette.dart';
+import '../eleve_widgets.dart';
 
 /// Une réponse est-elle donnée ? (QCM : au moins une case cochée.)
 bool isAnswered(Object? response) => switch (response) {
@@ -92,39 +94,14 @@ class ReviewSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final missing = questions.where((q) => !isAnswered(responses[q.id])).length;
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text('Relire ma copie'),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.timer_outlined, size: 17, color: _ink),
-                const SizedBox(width: 4),
-                Text(
-                  remaining,
-                  style: const TextStyle(
-                    color: _ink,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        actions: [Center(child: ExamClock(remaining))],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+          constraints: const BoxConstraints(maxWidth: 820),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
@@ -188,26 +165,35 @@ class ReviewSheet extends StatelessWidget {
     );
   }
 
-  static const _ink = Color(0xFF1F3A7A);
-
   Widget _row(BuildContext context, int i, Question q, bool answered) {
     final style = TextStyle(
-      fontSize: 17,
+      fontSize: 16,
       color: answered ? Colors.black87 : Maquette.red,
       fontWeight: answered ? FontWeight.normal : FontWeight.bold,
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: answered ? Maquette.greenBg : Maquette.redBg,
-        borderRadius: BorderRadius.circular(12),
+        color: answered ? Colors.white : Maquette.redBg,
         clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          side: answered
+              ? desktopLine
+              : BorderSide(color: Maquette.red.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: InkWell(
           onTap: () => Navigator.pop<ReviewChoice>(context, BackToCopy(i)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               children: [
+                Icon(
+                  answered ? Icons.check_circle : Icons.error_outline,
+                  size: 22,
+                  color: answered ? eleveGreen : Maquette.red,
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Question ${i + 1} · ${_typeLabel(q.type)}',
@@ -216,13 +202,13 @@ class ReviewSheet extends StatelessWidget {
                 ),
                 Text(
                   answered ? answerSummary(q, responses[q.id]) : 'Sans réponse',
-                  style: style,
+                  style: style.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(width: 4),
                 Icon(
-                  answered ? Icons.check : Icons.chevron_right,
+                  Icons.chevron_right,
                   size: 20,
-                  color: style.color,
+                  color: answered ? Maquette.grey : Maquette.red,
                 ),
               ],
             ),

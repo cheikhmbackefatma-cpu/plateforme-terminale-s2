@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/bac_repository.dart';
 import '../../domain/bac_paper.dart';
 import '../desktop.dart';
+import '../eleve/eleve_widgets.dart';
 import '../widgets/maquette.dart';
 
 /// BacSen : épreuves du bac classées par année. L'élève les consulte ; le prof
@@ -173,60 +174,67 @@ class _BacsenPageState extends State<BacsenPage> {
     final base = widget.isProf ? '/prof/bacsen' : '/eleve/bacsen';
     void read({bool correction = false}) =>
         context.push('$base/${p.id}${correction ? '?partie=correction' : ''}');
-    return InfoCard(
-      title: p.session.label,
-      subtitle: '${p.subject} · Terminale S2',
+    return StudentCard(
       onTap: widget.isProf ? read : null,
-      below: Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: widget.isProf
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      const _Tag('Épreuve publiée', ok: true),
-                      p.hasCorrection
-                          ? const _Tag('Correction publiée', ok: true)
-                          : const _Tag('Correction manquante', ok: false),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (!p.hasCorrection)
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardLine(
+            leading: const IconTile(Icons.description_outlined),
+            title: p.session.label,
+            detail: '${p.subject} · Terminale S2',
+            trailing: widget.isProf ? cardChevron : null,
+          ),
+          const SizedBox(height: 12),
+          widget.isProf
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        const _Tag('Épreuve publiée', ok: true),
+                        p.hasCorrection
+                            ? const _Tag('Correction publiée', ok: true)
+                            : const _Tag('Correction manquante', ok: false),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (!p.hasCorrection)
+                          PillButton(
+                            'Ajouter la correction',
+                            onPressed: () => _edit('$base/${p.id}/modifier'),
+                          ),
                         PillButton(
-                          'Ajouter la correction',
+                          'Modifier',
+                          tonal: true,
                           onPressed: () => _edit('$base/${p.id}/modifier'),
                         ),
-                      PillButton(
-                        'Modifier',
-                        tonal: true,
-                        onPressed: () => _edit('$base/${p.id}/modifier'),
-                      ),
-                    ],
-                  ),
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: PillButton('Épreuve', onPressed: read)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: PillButton(
-                      p.hasCorrection ? 'Correction' : 'Correction à venir',
-                      tonal: true,
-                      onPressed: p.hasCorrection
-                          ? () => read(correction: true)
-                          : null,
+                      ],
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: PillButton('Épreuve', onPressed: read)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: PillButton(
+                        p.hasCorrection ? 'Correction' : 'Correction à venir',
+                        tonal: true,
+                        onPressed: p.hasCorrection
+                            ? () => read(correction: true)
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+        ],
       ),
     );
   }
