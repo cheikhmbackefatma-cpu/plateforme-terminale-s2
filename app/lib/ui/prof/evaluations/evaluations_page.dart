@@ -6,6 +6,7 @@ import '../../desktop.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 import '../../widgets/common.dart';
 import '../../widgets/maquette.dart';
+import 'prevenir_whatsapp.dart';
 
 /// Liste des évaluations du prof.
 class EvaluationsPage extends StatefulWidget {
@@ -32,7 +33,8 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
     if (mounted) _reload();
   }
 
-  /// « Copies », puis le menu ⋮ pour retirer ou remettre en publication.
+  /// « Copies », puis le menu ⋮ : messages WhatsApp tant que l'épreuve
+  /// n'est pas finie, retrait ou remise en publication.
   Widget _actions(EvaluationInfo e) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -54,6 +56,24 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
           enabled: _busy == null,
           onSelected: (action) => action(),
           itemBuilder: (_) => [
+            if (!e.withdrawn && !e.isClosed(DateTime.now())) ...[
+              PopupMenuItem(
+                value: () => prevenirSurWhatsApp(context, e),
+                child: const _MenuLine(
+                  Icons.chat,
+                  'Prévenir sur WhatsApp',
+                  Maquette.blue,
+                ),
+              ),
+              PopupMenuItem(
+                value: () => envoyerCleSurWhatsApp(context, widget.repo, e),
+                child: const _MenuLine(
+                  Icons.key,
+                  'Envoyer la clé sur WhatsApp',
+                  Maquette.blue,
+                ),
+              ),
+            ],
             e.withdrawn
                 ? PopupMenuItem(
                     value: () => _restore(e),
