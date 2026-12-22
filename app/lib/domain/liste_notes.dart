@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../data/evaluation_repository.dart';
+import 'paper.dart';
 
 /// Ligne de la liste des notes. Sans note, [remark] dit pourquoi : un élève
 /// sans copie n'est jamais noté 0.
@@ -311,10 +312,3 @@ Future<Uint8List> buildNotesPdf(
   );
   return doc.save();
 }
-
-/// « 45 min », « 1 h », « 2 h 30 ».
-String dureeEpreuve(int minutes) => minutes < 60
-    ? '$minutes min'
-    : minutes % 60 == 0
-    ? '${minutes ~/ 60} h'
-    : '${minutes ~/ 60} h ${(minutes % 60).toString().padLeft(2, '0')}';

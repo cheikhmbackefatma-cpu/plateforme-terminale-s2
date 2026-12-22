@@ -250,7 +250,7 @@ void main() {
     expect(find.textContaining('Page 1 sur 1'), findsOneWidget);
   });
 
-  testWidgets('prof : publier avec notification, doublon refusé', (
+  testWidgets('prof : publier sans notification, doublon refusé', (
     tester,
   ) async {
     tall(tester);
@@ -259,6 +259,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Publier une épreuve'));
     await tester.pumpAndSettle();
+
+    expect(find.text('Prévenir les élèves'), findsNothing);
 
     // Sans PDF : rien n'est envoyé.
     await tester.tap(find.text('Publier'));
@@ -273,7 +275,6 @@ void main() {
     await tester.tap(find.text('Publier'));
     await tester.pumpAndSettle();
     expect(r.saves, 1);
-    expect(r.notified, [('nouveau1', false)]);
     expect(find.text('BacSen'), findsOneWidget);
 
     await tester.tap(find.text('Publier une épreuve'));
@@ -300,7 +301,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
-    expect(r.notified, [('b26', true)]);
     expect(find.text('Correction manquante'), findsNothing);
 
     await tester.tap(find.text('Modifier').first);

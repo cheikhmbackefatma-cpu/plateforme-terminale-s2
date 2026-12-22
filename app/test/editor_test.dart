@@ -49,7 +49,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('QCM généré par une IA'), findsOneWidget);
+      expect(find.textContaining('QCM généré par une IA'), findsOneWidget);
 
       await tester.tap(find.text('Valider et publier'));
       await tester.pumpAndSettle();

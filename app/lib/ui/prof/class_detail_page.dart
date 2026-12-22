@@ -203,6 +203,15 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
   }
 
   Future<void> _remove(StudentRow s) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Retirer ${s.fullName} de la classe ?',
+      message:
+          'L\'élève ne verra plus les évaluations de cette classe. Son compte '
+          'et ses notes sont gardés : vous pourrez le remettre dans la classe.',
+      action: 'Retirer',
+    );
+    if (!ok || !mounted) return;
     try {
       await widget.classes.removeStudent(widget.classId, s.id);
       if (mounted) showInfo(context, '${s.fullName} retiré de la classe');

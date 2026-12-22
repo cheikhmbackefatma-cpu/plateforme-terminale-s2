@@ -6,7 +6,6 @@ import '../../../domain/exam_guard.dart';
 import '../../desktop.dart';
 import '../../desktop_widgets.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
-import '../../suivi/note_style.dart';
 import '../../widgets/maquette.dart';
 
 enum _Vue { toutes, aCorriger, incidents }
@@ -164,22 +163,7 @@ class _DesktopAttemptsState extends State<DesktopAttempts> {
     }
     final n = r.note20;
     if (n != null) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          width: 62,
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: noteBackground(n),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            note2(n),
-            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
-          ),
-        ),
-      );
+      return NotePill(n);
     }
     return r.paperStatus == 'attendue'
         ? const StatusTag.neutral('Copie papier attendue')
@@ -257,7 +241,7 @@ class ReopenButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       backgroundColor: maquetteTint,
       foregroundColor: maquetteTintText,
-      shape: const StadiumBorder(),
+      shape: const RoundedRectangleBorder(borderRadius: desktopRadius),
     ),
     icon: const Icon(Icons.replay, size: 18),
     label: const Text('Renvoyer à l\'élève'),

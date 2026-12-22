@@ -149,6 +149,8 @@ void main() {
     await tester.tap(find.text('Awa Ndiaye'));
     expect(tapped?.id, 's1');
 
+    // Fiche de l'élève en version téléphone.
+    tester.view.physicalSize = const Size(400, 900);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

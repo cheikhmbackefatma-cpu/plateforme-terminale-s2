@@ -103,3 +103,10 @@ double note20(double auto, double autoTotal, double paper, double paperTotal) {
   if (total <= 0) return 0;
   return ((auto + paper) / total * 80).round() / 4;
 }
+
+/// « 45 min », « 1 h », « 2 h 30 ».
+String dureeEpreuve(int minutes) => minutes < 60
+    ? '$minutes min'
+    : minutes % 60 == 0
+    ? '${minutes ~/ 60} h'
+    : '${minutes ~/ 60} h ${(minutes % 60).toString().padLeft(2, '0')}';

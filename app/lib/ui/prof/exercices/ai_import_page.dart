@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/exercise_repository.dart';
 import '../../../domain/ai_import.dart';
 import '../../../domain/exercise.dart';
+import '../../desktop.dart';
+import '../../desktop_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/maquette.dart';
 
 /// Création d'un QCM avec une IA externe gratuite, sans clé d'API :
 /// le prof copie la consigne dans l'IA, puis colle sa réponse ici.
@@ -65,8 +68,182 @@ class _AiImportPageState extends State<AiImportPage> {
     }
   }
 
+  void _copy() {
+    Clipboard.setData(ClipboardData(text: _prompt));
+    showInfo(context, 'Consigne copiée : collez-la dans l\'IA');
+  }
+
+  Widget _step(int n, String title, List<Widget> children) => DesktopPanel(
+    children: [
+      Row(
+        children: [
+          RowBadge(text: '$n'),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      ...children,
+    ],
+  );
+
+  Widget _desktop() {
+    const gap = SizedBox(height: 16);
+    const help = TextStyle(fontSize: 13.5, height: 1.45, color: Maquette.grey);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Créer un QCM avec une IA')),
+      body: ListView(
+        padding: const EdgeInsets.all(28),
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _step(1, 'Votre exercice', [
+                      Labeled(
+                        'Énoncé',
+                        child: TextField(
+                          controller: _source,
+                          onChanged: (_) => setState(() {}),
+                          minLines: 6,
+                          maxLines: 12,
+                          decoration: const InputDecoration(
+                            hintText:
+                                'Collez ou tapez l\'énoncé. Avec une photo ou '
+                                'un PDF, laissez vide et joignez le fichier '
+                                'dans l\'IA.',
+                          ),
+                        ),
+                      ),
+                      gap,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Labeled(
+                              'Chapitre',
+                              child: DropdownButtonFormField<int?>(
+                                key: ValueKey(_chapters.length),
+                                initialValue: _chapterId,
+                                isExpanded: true,
+                                items: [
+                                  const DropdownMenuItem(
+                                    value: null,
+                                    child: Text('Laisser l\'IA proposer'),
+                                  ),
+                                  for (final c in _chapters)
+                                    DropdownMenuItem(
+                                      value: c.id,
+                                      child: Text(c.title),
+                                    ),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _chapterId = v),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          SizedBox(
+                            width: 180,
+                            child: Labeled(
+                              'Nombre de questions',
+                              child: DropdownButtonFormField<int>(
+                                initialValue: _count,
+                                isExpanded: true,
+                                items: [
+                                  for (final n in [3, 4, 5, 6, 8, 10])
+                                    DropdownMenuItem(
+                                      value: n,
+                                      child: Text('$n'),
+                                    ),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _count = v ?? 5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ]),
+                    const SizedBox(height: 18),
+                    _step(2, 'Copiez la consigne dans une IA gratuite', [
+                      const Text(
+                        'ChatGPT, Gemini, Claude ou une autre. Ajoutez la '
+                        'photo ou le PDF de l\'énoncé si besoin.',
+                        style: help,
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          ToolbarButton(
+                            icon: Icons.copy,
+                            label: 'Copier la consigne',
+                            onPressed: _copy,
+                          ),
+                        ],
+                      ),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        shape: const Border(),
+                        title: const Text('Voir la consigne'),
+                        children: [SelectableText(_prompt)],
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: _step(3, 'Collez la réponse de l\'IA', [
+                  TextField(
+                    controller: _response,
+                    minLines: 14,
+                    maxLines: 20,
+                    decoration: InputDecoration(
+                      hintText: '{ "titre": ..., "questions": [...] }',
+                      errorText: _error,
+                      errorMaxLines: 3,
+                    ),
+                  ),
+                  gap,
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Le QCM s\'ouvre en brouillon : vous vérifiez chaque '
+                          'bonne réponse avant de le publier.',
+                          style: help,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                        ),
+                        onPressed: _chapters.isEmpty ? null : _analyse,
+                        child: const Text('Analyser et relire'),
+                      ),
+                    ],
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (isDesktop(context)) return _desktop();
     final title = Theme.of(context).textTheme.titleMedium;
     return Scaffold(
       appBar: AppBar(title: const Text('Créer un QCM avec une IA')),
@@ -134,10 +311,7 @@ class _AiImportPageState extends State<AiImportPage> {
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.copy),
                 label: const Text('Copier la consigne'),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: _prompt));
-                  showInfo(context, 'Consigne copiée : collez-la dans l\'IA');
-                },
+                onPressed: _copy,
               ),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,

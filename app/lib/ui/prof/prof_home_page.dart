@@ -11,6 +11,7 @@ import '../desktop.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
 import '../widgets/marque.dart';
+import 'desktop_home.dart';
 
 typedef _Data = ({List<SchoolClass> classes, ProfDashboard board, int drafts});
 
@@ -195,9 +196,14 @@ class _ProfHomePageState extends State<ProfHomePage> {
         ),
       if (desktop) ...[
         EvenRow(children: figures),
-        TwoColumns(
-          left: [..._todo(b), ..._tracking(b)],
-          right: [..._connectivity(b), ..._exercises(d), ..._classes(d)],
+        const SizedBox(height: 8),
+        DesktopHome(
+          board: b,
+          classes: d.classes,
+          drafts: d.drafts,
+          open: _open,
+          go: context.go,
+          createClass: _createClass,
         ),
       ] else ...[
         EvenRow(children: figures.sublist(0, 2)),
