@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models.dart';
 import '../../domain/connexion.dart';
+import '../desktop_widgets.dart';
 
 /// Pastille de couleur : vert en ligne, gris sinon, rouge jamais connecté.
 class PastilleConnexion extends StatelessWidget {
@@ -157,6 +158,53 @@ class ResumeConnexion extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Les mêmes filtres sur ordinateur.
+class FiltresConnexion extends StatelessWidget {
+  const FiltresConnexion({
+    super.key,
+    required this.students,
+    required this.now,
+    required this.filtre,
+    required this.onFiltre,
+  });
+
+  final List<StudentRow> students;
+  final DateTime now;
+  final FiltreConnexion filtre;
+  final ValueChanged<FiltreConnexion> onFiltre;
+
+  @override
+  Widget build(BuildContext context) => FilterTabs<FiltreConnexion>(
+    value: filtre,
+    items: [
+      for (final f in FiltreConnexion.values)
+        if (students.where((s) => correspond(s, f, now)).length case final n
+            when n > 0 || f == FiltreConnexion.tous || f == filtre)
+          (f, libelleFiltre(f), n),
+    ],
+    onChanged: onFiltre,
+  );
+}
+
+/// Heure de mise à jour et sens de « En ligne », sous le tableau.
+class NoteConnexion extends StatelessWidget {
+  const NoteConnexion({super.key, this.misAJour});
+
+  final DateTime? misAJour;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = misAJour;
+    if (t == null) return const SizedBox.shrink();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Text(
+      'Mis à jour à ${two(t.hour)}:${two(t.minute)}. « En ligne » : application '
+      'ouverte avec du réseau dans les 7 dernières minutes.',
+      style: const TextStyle(fontSize: 13, color: Color(0xFF666666)),
     );
   }
 }

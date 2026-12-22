@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plateforme_s2/data/evaluation_repository.dart';
 import 'package:plateforme_s2/domain/attempt.dart';
 import 'package:plateforme_s2/domain/exam_guard.dart';
 
@@ -73,4 +74,57 @@ void main() {
       expect(g.attempt.incidents.last.seconds, 9);
     },
   );
+
+  test('incidents résumés par genre, sans la marque Safari ni le renvoi', () {
+    Incident i(String type, [int seconds = 0]) =>
+        Incident(type, t0, seconds: seconds);
+    expect(
+      incidentSummary([
+        i('web'),
+        i('verrouillage'),
+        i('sortie', 42),
+        i('sortie', 783),
+        i('reseau'),
+        i('reseau'),
+        i('rouverte', 1500),
+      ]),
+      [
+        '2 sorties (14 min)',
+        'Internet réactivé 2 fois',
+        'Verrouillage désactivé',
+      ],
+    );
+    expect(incidentSummary([i('web')]), isEmpty);
+    expect(dureeLisible(3900), '1 h 05');
+  });
+
+  test('temps passé : la veille du téléphone compte', () {
+    AttemptRow copie({DateTime? start, List<Incident> incidents = const []}) =>
+        AttemptRow(
+          id: 'a',
+          evaluationId: 'e',
+          studentId: 's',
+          studentName: 'Élève',
+          submittedAt: t0.add(const Duration(minutes: 40)),
+          note20: 10,
+          late: false,
+          submitReason: 'eleve',
+          incidents: incidents,
+          elapsedSeconds: 90,
+          startedAt: start,
+        );
+    // Le chronomètre de l'app ne voit que 90 s ; l'élève a eu 40 min.
+    expect(copie(start: t0).workedSeconds(60), 40 * 60);
+    expect(copie(start: t0).workedSeconds(30), 30 * 60);
+    expect(copie().workedSeconds(60), 90);
+    // Copie renvoyée : le temps entre les deux séances ne compte pas.
+    final reprise = Incident('rouverte', t0.add(const Duration(minutes: 35)));
+    expect(
+      copie(
+        start: t0.subtract(const Duration(days: 1)),
+        incidents: [reprise],
+      ).workedSeconds(60),
+      5 * 60,
+    );
+  });
 }

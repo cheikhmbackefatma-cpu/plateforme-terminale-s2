@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/exercise_repository.dart';
 import '../../../domain/exercise.dart';
 import '../../../domain/pdf_pages.dart';
+import '../../desktop.dart';
 import '../../widgets/common.dart';
 import '../../widgets/stored_image.dart';
 import 'question_editor.dart';
@@ -390,25 +391,29 @@ class _ExerciseEditorPageState extends State<ExerciseEditorPage> {
         bottomNavigationBar: e == null
             ? null
             : SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _busy ? null : () => _save(publish: false),
-                          child: const Text('Enregistrer le brouillon'),
+                child: BottomButtons(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _save(publish: false),
+                            child: const Text('Enregistrer le brouillon'),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: BusyButton(
-                          busy: _busy,
-                          label: 'Valider et publier',
-                          onPressed: () => _save(publish: true),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: BusyButton(
+                            busy: _busy,
+                            label: 'Valider et publier',
+                            onPressed: () => _save(publish: true),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

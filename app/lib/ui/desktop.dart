@@ -42,6 +42,43 @@ ThemeData desktopTheme(ThemeData base) => base.copyWith(
   ),
 );
 
+/// Boutons du bas d'un éditeur : toute la largeur sur téléphone, à droite et de
+/// taille normale sur ordinateur.
+class BottomButtons extends StatelessWidget {
+  const BottomButtons({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerRight,
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: isDesktop(context) ? 480 : double.infinity,
+      ),
+      child: child,
+    ),
+  );
+}
+
+/// Éditeur en plein écran : même barre de titre blanche que les autres pages
+/// sur ordinateur, sans le menu de gauche.
+class EditorFrame extends StatelessWidget {
+  const EditorFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: isDesktop(context) ? desktopTheme(theme) : theme,
+      child: child,
+    );
+  }
+}
+
 /// Sur ordinateur, on change d'écran sans animation : le menu de gauche reste
 /// en place. Sur téléphone, les animations habituelles sont gardées.
 class AppPageTransitions extends PageTransitionsTheme {
@@ -152,25 +189,54 @@ class CardGrid extends StatelessWidget {
 
 /// Tableau d'ordinateur : une ligne par élément, des colonnes alignées.
 class DesktopTable extends StatelessWidget {
-  const DesktopTable({super.key, required this.columns, required this.rows});
+  const DesktopTable({
+    super.key,
+    required this.columns,
+    required this.rows,
+    this.actions,
+    this.scrollable = false,
+  });
 
-  /// Titre et largeur relative de chaque colonne. Les boutons d'action, en
-  /// dernière cellule, ont une largeur fixe et pas de titre.
+  /// Titre et largeur relative de chaque colonne.
   final List<(String, int)> columns;
-  final List<({List<Widget> cells, VoidCallback onTap})> rows;
+  final List<({List<Widget> cells, VoidCallback? onTap})> rows;
 
-  Widget _line(List<Widget> cells) => Padding(
+  /// Boutons au bout de chaque ligne : largeur fixe, sans titre.
+  final List<Widget>? actions;
+
+  /// Les lignes défilent sous les titres, qui restent visibles. Le tableau doit
+  /// alors être placé dans un [Flexible].
+  final bool scrollable;
+
+  Widget _line(List<Widget> cells, [Widget? action]) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
     child: Row(
       children: [
         for (final (i, c) in cells.indexed) ...[
           if (i > 0) const SizedBox(width: 16),
-          i < columns.length
-              ? Expanded(flex: columns[i].$2, child: c)
-              : SizedBox(width: 100, child: c),
+          Expanded(flex: columns[i].$2, child: c),
         ],
+        if (actions != null)
+          Container(width: 84, alignment: Alignment.centerRight, child: action),
       ],
     ),
+  );
+
+  Widget _row(int i) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Divider(height: 1, color: Color(0xFFE6EAF3)),
+      InkWell(
+        onTap: rows[i].onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 58),
+          child: Align(
+            heightFactor: 1,
+            child: _line(rows[i].cells, actions?[i]),
+          ),
+        ),
+      ),
+    ],
   );
 
   @override
@@ -182,6 +248,7 @@ class DesktopTable extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
     ),
     child: Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ColoredBox(
@@ -198,20 +265,19 @@ class DesktopTable extends StatelessWidget {
                     color: Maquette.grey,
                   ),
                 ),
-              const SizedBox.shrink(),
             ]),
           ),
         ),
-        for (final r in rows) ...[
-          const Divider(height: 1),
-          InkWell(
-            onTap: r.onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 54),
-              child: Align(child: _line(r.cells)),
+        if (scrollable)
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: rows.length,
+              itemBuilder: (_, i) => _row(i),
             ),
-          ),
-        ],
+          )
+        else
+          for (var i = 0; i < rows.length; i++) _row(i),
       ],
     ),
   );

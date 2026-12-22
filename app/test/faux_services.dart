@@ -13,6 +13,7 @@ import 'package:plateforme_s2/data/models.dart';
 import 'package:plateforme_s2/data/session.dart';
 import 'package:plateforme_s2/data/sync_service.dart';
 import 'package:plateforme_s2/data/tracking_repository.dart';
+import 'package:plateforme_s2/domain/attempt.dart';
 import 'package:plateforme_s2/domain/bac_paper.dart';
 import 'package:plateforme_s2/domain/exercise.dart';
 import 'package:plateforme_s2/domain/tracking.dart';
@@ -158,6 +159,7 @@ AttemptRow attempt(
   int student, {
   double? note,
   String paper = 'aucune',
+  List<Incident> incidents = const [],
 }) => AttemptRow(
   id: id,
   evaluationId: evalId,
@@ -172,7 +174,7 @@ AttemptRow attempt(
   note20: note,
   late: false,
   submitReason: 'eleve',
-  incidents: const [],
+  incidents: incidents,
   elapsedSeconds: 300,
   paperStatus: paper,
 );
@@ -182,7 +184,22 @@ final allAttempts = [
     for (var e = 0; e < 4; e++)
       attempt('a$s$e', 'e${e + 1}', s, note: notes[s][e]),
   attempt('p0', 'e5', 0, paper: 'recue'),
-  attempt('p1', 'e5', 1, paper: 'recue'),
+  attempt(
+    'p1',
+    'e5',
+    1,
+    paper: 'recue',
+    incidents: [
+      for (var i = 0; i < 12; i++)
+        Incident(
+          'sortie',
+          now.subtract(Duration(hours: 6, minutes: -i)),
+          seconds: 20,
+        ),
+      Incident('verrouillage', now.subtract(const Duration(hours: 6))),
+      Incident('web', now.subtract(const Duration(hours: 7))),
+    ],
+  ),
   attempt('p3', 'e5', 3, paper: 'recue'),
 ];
 

@@ -80,6 +80,10 @@ flutter:
   assets:
     - assets/marque/logo.png
     - assets/marque/logo_blanc.png
+    # Police des PDF imprimés (Roboto, licence Apache 2.0, réduite aux lettres
+    # latines) : celle par défaut ne sait dessiner ni « – » ni « — ».
+    - assets/pdf/Roboto-Regular.ttf
+    - assets/pdf/Roboto-Bold.ttf
   fonts:
     - family: BacEnPoche
       fonts:

@@ -53,19 +53,18 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
             Text('${e.durationMinutes} min'),
             Text(formatDate(e.opensAt)),
             Text(formatDate(e.closesAt)),
-            if (e.published)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () =>
-                      context.push('/prof/evaluations/${e.id}/copies'),
-                  child: const Text('Copies'),
-                ),
-              )
-            else
-              const SizedBox.shrink(),
           ],
         ),
+    ],
+    actions: [
+      for (final e in list)
+        e.published
+            ? TextButton(
+                onPressed: () =>
+                    context.push('/prof/evaluations/${e.id}/copies'),
+                child: const Text('Copies'),
+              )
+            : const SizedBox.shrink(),
     ],
   );
 

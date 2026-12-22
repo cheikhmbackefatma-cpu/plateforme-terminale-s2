@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -105,6 +106,7 @@ class AttemptRow {
     required this.submitReason,
     required this.incidents,
     required this.elapsedSeconds,
+    this.startedAt,
     this.autoScore,
     this.autoTotal,
     this.paperStatus = 'aucune',
@@ -127,6 +129,25 @@ class AttemptRow {
   final String submitReason;
   final List<Incident> incidents;
   final int elapsedSeconds;
+  final DateTime? startedAt;
+
+  /// Temps passé sur l'épreuve. Le chronomètre de l'app ([elapsedSeconds])
+  /// n'avance pas quand le téléphone est en veille ou l'app fermée : comme
+  /// pendant l'épreuve, on retient l'horloge si elle compte davantage, sans
+  /// dépasser la durée prévue. Après un renvoi, l'horloge ne compte que
+  /// depuis la reprise.
+  int workedSeconds(int durationMinutes) {
+    final from =
+        incidents.where((i) => i.type == 'rouverte').lastOrNull?.at ??
+        startedAt;
+    if (from == null) return elapsedSeconds;
+    final wall = min(
+      submittedAt.difference(from).inSeconds,
+      durationMinutes * 60,
+    );
+    return max(wall, elapsedSeconds);
+  }
+
   final double? autoScore;
   final double? autoTotal;
 
@@ -141,7 +162,7 @@ class AttemptRow {
   final String? paperComment;
 
   static const columns =
-      'id, evaluation_id, student_id, submitted_at, note20, late, submit_reason, '
+      'id, evaluation_id, student_id, started_at, submitted_at, note20, late, submit_reason, '
       'incidents, elapsed_seconds, auto_score, auto_total, paper_status, paper_path, '
       'paper_pages, paper_delay_seconds, paper_score, paper_rubric, '
       'paper_annotations, paper_comment, profiles(full_name)';
@@ -160,6 +181,9 @@ class AttemptRow {
         Incident.fromJson(i as Map<String, dynamic>),
     ],
     elapsedSeconds: j['elapsed_seconds'] as int? ?? 0,
+    startedAt: j['started_at'] == null
+        ? null
+        : DateTime.parse(j['started_at'] as String).toLocal(),
     autoScore: (j['auto_score'] as num?)?.toDouble(),
     autoTotal: (j['auto_total'] as num?)?.toDouble(),
     paperStatus: j['paper_status'] as String? ?? 'aucune',
