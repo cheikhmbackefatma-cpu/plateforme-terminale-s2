@@ -56,9 +56,9 @@ jobs:
         run: |
           mkdir -p /tmp/apk
           # Téléphones récents (64 bits) : la grande majorité.
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk /tmp/apk/Plateforme-S2.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk /tmp/apk/BacEnPoche.apk
           # Anciens téléphones (32 bits), si le premier refuse de s'installer.
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk /tmp/apk/Plateforme-S2-ancien-telephone.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk /tmp/apk/BacEnPoche-ancien-telephone.apk
           cd /tmp/apk
           git init -q -b apk
           git config user.name "github-actions"
@@ -142,14 +142,14 @@ jobs:
       - name: Publier le zip Windows sur la branche windows
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/win/Plateforme-S2"
-          cp -r build/windows/x64/runner/Release/. "$RUNNER_TEMP/win/Plateforme-S2/"
+          mkdir -p "$RUNNER_TEMP/win/BacEnPoche"
+          cp -r build/windows/x64/runner/Release/. "$RUNNER_TEMP/win/BacEnPoche/"
           cd "$RUNNER_TEMP/win"
-          7z a -tzip -bd Plateforme-S2-Windows.zip Plateforme-S2 >/dev/null
-          rm -rf Plateforme-S2
+          7z a -tzip -bd BacEnPoche-Windows.zip BacEnPoche >/dev/null
+          rm -rf BacEnPoche
           git init -q -b windows
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add Plateforme-S2-Windows.zip
+          git add BacEnPoche-Windows.zip
           git commit -q -m "Windows ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" windows

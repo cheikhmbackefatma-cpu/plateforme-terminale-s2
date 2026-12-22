@@ -15,7 +15,7 @@ typedef PdfPicker = Future<({String name, Uint8List bytes})?> Function();
 /// Convertit un PDF en pages (remplaçable dans les tests).
 typedef PdfConverter = Future<List<Uint8List>> Function(Uint8List pdf);
 
-Future<({String name, Uint8List bytes})?> _pickPdf() async {
+Future<({String name, Uint8List bytes})?> pickPdfFile() async {
   final picked = await FilePicker.pickFiles(
     type: FileType.custom,
     allowedExtensions: ['pdf'],
@@ -35,7 +35,7 @@ class PdfExercisePage extends StatefulWidget {
   const PdfExercisePage({
     super.key,
     required this.repo,
-    this.pick = _pickPdf,
+    this.pick = pickPdfFile,
     this.convert = pdfToPageImages,
   });
 

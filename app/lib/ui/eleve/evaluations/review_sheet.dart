@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/exercise.dart';
+import '../../widgets/maquette.dart';
 
 /// Une réponse est-elle donnée ? (QCM : au moins une case cochée.)
 bool isAnswered(Object? response) => switch (response) {
@@ -14,6 +15,8 @@ bool isAnswered(Object? response) => switch (response) {
 /// Résumé court d'une réponse pour la relecture.
 String answerSummary(Question q, Object? response) {
   if (!isAnswered(response)) return 'Sans réponse';
+  final letters = _letters(q, response);
+  if (letters != null) return letters;
   return switch (response) {
     final bool b => b ? 'Vrai' : 'Faux',
     final Set<Object?> s =>
@@ -24,6 +27,19 @@ String answerSummary(Question q, Object? response) {
       '$response${q.unit == null || q.unit!.isEmpty ? '' : ' ${q.unit}'}',
     ),
   };
+}
+
+/// QCM : lettres des propositions cochées (« B », « A, C »), dans l'ordre
+/// affiché. Null si une case ne correspond à aucune proposition connue.
+String? _letters(Question q, Object? response) {
+  if (!q.type.hasChoices || response is! Iterable<Object?>) return null;
+  final picked = response.toSet();
+  final idx = [
+    for (final (i, c) in q.choices.indexed)
+      if (picked.contains(c.id)) i,
+  ];
+  if (idx.length != picked.length) return null;
+  return idx.map((i) => String.fromCharCode(65 + i)).join(', ');
 }
 
 String _typeLabel(QuestionType t) => switch (t) {
@@ -74,18 +90,34 @@ class ReviewSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final missing = questions.where((q) => !isAnswered(responses[q.id])).length;
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text('Relire ma copie'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Chip(
-              avatar: const Icon(Icons.timer, size: 18),
-              label: Text(remaining),
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.timer_outlined, size: 17, color: _ink),
+                const SizedBox(width: 4),
+                Text(
+                  remaining,
+                  style: const TextStyle(
+                    color: _ink,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -94,27 +126,31 @@ class ReviewSheet extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
-              Card(
-                color: missing == 0
-                    ? scheme.secondaryContainer
-                    : scheme.errorContainer,
-                child: ListTile(
-                  leading: Icon(
-                    missing == 0 ? Icons.task_alt : Icons.warning_amber,
+              NoticeBox(
+                color: missing == 0 ? Maquette.greenBg : Maquette.orangeBg,
+                accent: missing == 0 ? Colors.green.shade700 : Maquette.orange,
+                child: Text.rich(
+                  TextSpan(
+                    style: const TextStyle(fontSize: 16, height: 1.2),
+                    children: [
+                      TextSpan(
+                        text: missing == 0
+                            ? 'Toutes les questions ont une réponse.'
+                            : missing == 1
+                            ? '1 question sans réponse.'
+                            : '$missing questions sans réponse.',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const TextSpan(
+                        text: ' Touchez une question pour y revenir.',
+                      ),
+                    ],
                   ),
-                  title: Text(
-                    missing == 0
-                        ? 'Toutes les questions ont une réponse.'
-                        : missing == 1
-                        ? '1 question sans réponse.'
-                        : '$missing questions sans réponse.',
-                  ),
-                  subtitle: const Text('Touchez une question pour y revenir.'),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               for (final (i, q) in questions.indexed)
                 _row(context, i, q, isAnswered(responses[q.id])),
               if (paperReminder)
@@ -122,31 +158,29 @@ class ReviewSheet extends StatelessWidget {
                   padding: EdgeInsets.only(top: 8),
                   child: Text(
                     'Après l\'envoi, vous photographierez votre copie papier.',
+                    style: TextStyle(color: Maquette.grey, fontSize: 15),
                   ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               const Text(
                 'Après l\'envoi, vous ne pourrez plus modifier vos réponses.',
+                style: TextStyle(color: Maquette.grey, fontSize: 15),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               FilledButton.icon(
-                icon: const Icon(Icons.arrow_back),
-                label: const Text('Revenir à ma copie'),
+                style: maquetteButton(Maquette.blue),
+                icon: const Icon(Icons.arrow_back, size: 18),
                 onPressed: () =>
                     Navigator.pop<ReviewChoice>(context, BackToCopy()),
+                label: boldLabel('Revenir à ma copie'),
               ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: scheme.error,
-                  foregroundColor: scheme.onError,
-                ),
-                icon: const Icon(Icons.send),
-                label: const Text('Rendre définitivement'),
+              const SizedBox(height: 10),
+              FilledButton(
+                style: maquetteButton(Maquette.red),
                 onPressed: () =>
                     Navigator.pop<ReviewChoice>(context, SubmitCopy()),
+                child: boldLabel('Rendre définitivement'),
               ),
-              const SizedBox(height: 32),
             ],
           ),
         ),
@@ -154,36 +188,46 @@ class ReviewSheet extends StatelessWidget {
     );
   }
 
+  static const _ink = Color(0xFF1F3A7A);
+
   Widget _row(BuildContext context, int i, Question q, bool answered) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = answered ? null : scheme.error;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 3),
-      color: answered ? null : scheme.errorContainer.withValues(alpha: 0.5),
-      child: ListTile(
-        dense: true,
-        title: Text(
-          'Question ${i + 1} · ${_typeLabel(q.type)}',
-          style: TextStyle(
-            color: color,
-            fontWeight: answered ? null : FontWeight.bold,
+    final style = TextStyle(
+      fontSize: 17,
+      color: answered ? Colors.black87 : Maquette.red,
+      fontWeight: answered ? FontWeight.normal : FontWeight.bold,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: answered ? Maquette.greenBg : Maquette.redBg,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.pop<ReviewChoice>(context, BackToCopy(i)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Question ${i + 1} · ${_typeLabel(q.type)}',
+                    style: style,
+                  ),
+                ),
+                Text(
+                  answered ? answerSummary(q, responses[q.id]) : 'Sans réponse',
+                  style: style,
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  answered ? Icons.check : Icons.chevron_right,
+                  size: 20,
+                  color: style.color,
+                ),
+              ],
+            ),
           ),
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              answerSummary(q, responses[q.id]),
-              style: TextStyle(
-                color: color,
-                fontWeight: answered ? null : FontWeight.bold,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(answered ? Icons.check : Icons.chevron_right, color: color),
-          ],
-        ),
-        onTap: () => Navigator.pop<ReviewChoice>(context, BackToCopy(i)),
       ),
     );
   }

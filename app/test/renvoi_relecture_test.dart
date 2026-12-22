@@ -105,6 +105,17 @@ void main() {
       expect(answerSummary(q, true), 'Vrai');
       expect(answerSummary(q, <String>{}), 'Sans réponse');
       expect(answerSummary(q, {'a', 'b'}), '2 cases cochées');
+      final qcm = Question(
+        id: 'm',
+        type: QuestionType.qcm,
+        choices: [
+          Choice(id: 'a', text: '1'),
+          Choice(id: 'b', text: '2'),
+          Choice(id: 'c', text: '3'),
+        ],
+      );
+      expect(answerSummary(qcm, {'b'}), 'B');
+      expect(answerSummary(qcm, {'c', 'a'}), 'A, C');
     });
 
     testWidgets('questions sans réponse signalées ; revenir ne rend pas', (
@@ -131,8 +142,9 @@ void main() {
       await tester.tap(find.text('Rendre ma copie'));
       await tester.pumpAndSettle();
       expect(find.text('Relire ma copie'), findsOneWidget);
-      expect(find.text('1 question sans réponse.'), findsOneWidget);
+      expect(find.textContaining('1 question sans réponse.'), findsOneWidget);
       expect(find.text('Sans réponse'), findsOneWidget);
+      expect(find.text('Vrai'), findsWidgets);
 
       // Toucher la question sans réponse : retour à la copie, rien n'est rendu.
       await tester.tap(find.text('Question 2 · Numérique'));

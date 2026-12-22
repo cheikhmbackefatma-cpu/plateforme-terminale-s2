@@ -7,7 +7,7 @@
     <!-- Notification « Nouveau devoir » (Android 13 et plus). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="Plateforme S2"
+        android:label="BacEnPoche"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

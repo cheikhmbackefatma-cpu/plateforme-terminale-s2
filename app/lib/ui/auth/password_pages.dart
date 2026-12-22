@@ -124,6 +124,7 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
         title: const Text('Choisir mon mot de passe'),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: widget.session.auth.signOut,
             child: const Text('Se déconnecter'),
           ),

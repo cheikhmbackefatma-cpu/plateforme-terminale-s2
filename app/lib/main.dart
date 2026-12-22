@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'core/config.dart';
 import 'data/auth_repository.dart';
+import 'data/bac_repository.dart';
 import 'data/class_repository.dart';
 import 'data/evaluation_repository.dart';
 import 'data/exercise_repository.dart';
@@ -19,6 +20,7 @@ import 'platform/push.dart';
 import 'router.dart';
 import 'services.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/marque.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +56,7 @@ Future<void> main() async {
         evaluations: evaluations,
         sync: sync,
         tracking: TrackingRepository(client, evaluations, classes, exercises),
+        bac: BacRepository(client, store),
         push: push,
       ),
     ),
@@ -75,7 +78,7 @@ class _PlateformeAppState extends State<PlateformeApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Maths Terminale S2',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       routerConfig: _router,

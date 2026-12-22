@@ -180,6 +180,7 @@ class _PaperCapturePageState extends State<PaperCapturePage> {
           title: const Text('Envoyer ma copie'),
           actions: [
             TextButton(
+              style: appBarButtonStyle(context),
               onPressed: _busy ? null : _skip,
               child: const Text('Passer'),
             ),

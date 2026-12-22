@@ -73,7 +73,7 @@ class StatementPages extends StatelessWidget {
               label: 'Page ${i + 1}, ouvrir en plein écran',
               child: InkWell(
                 onTap: () => _open(context, i),
-                child: _PageImage(load: load, index: i),
+                child: PageImage(load: load, index: i),
               ),
             ),
           ),
@@ -147,7 +147,7 @@ class _PageViewerPageState extends State<PageViewerPage> {
         }),
         itemBuilder: (_, i) => _ZoomablePage(
           key: ValueKey(i),
-          child: _PageImage(load: widget.load, index: i),
+          child: PageImage(load: widget.load, index: i),
           onZoomChanged: (z) {
             if (z != _zoomed) setState(() => _zoomed = z);
           },
@@ -243,17 +243,18 @@ class _ZoomablePageState extends State<_ZoomablePage> {
   }
 }
 
-class _PageImage extends StatefulWidget {
-  const _PageImage({required this.load, required this.index});
+/// Une page d'énoncé (image), avec attente et erreur.
+class PageImage extends StatefulWidget {
+  const PageImage({super.key, required this.load, required this.index});
 
   final PageLoader load;
   final int index;
 
   @override
-  State<_PageImage> createState() => _PageImageState();
+  State<PageImage> createState() => _PageImageState();
 }
 
-class _PageImageState extends State<_PageImage> {
+class _PageImageState extends State<PageImage> {
   late final _future = widget.load(widget.index);
 
   @override

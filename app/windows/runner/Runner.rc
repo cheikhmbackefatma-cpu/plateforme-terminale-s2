@@ -90,11 +90,13 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "sn.terminales2" "\0"
-            VALUE "FileDescription", "Plateforme S2" "\0"
+            VALUE "FileDescription", "BacEnPoche" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "plateforme_s2" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 sn.terminales2. All rights reserved." "\0"
-            VALUE "OriginalFilename", "plateforme_s2.exe" "\0"
+            VALUE "OriginalFilename", "BacEnPoche.exe" "\0"
+            // Ne pas changer CompanyName ni ProductName : ils donnent le dossier
+            // des copies gardees sur le PC (path_provider).
             VALUE "ProductName", "Plateforme S2" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

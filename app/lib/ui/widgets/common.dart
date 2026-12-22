@@ -71,3 +71,13 @@ class BusyButton extends StatelessWidget {
 
 String? validatePassword(String? v) =>
     (v == null || v.length < 8) ? 'Au moins 8 caractères' : null;
+
+/// Style d'un bouton texte placé dans la barre de titre : il prend la couleur
+/// du texte de la barre, pour rester lisible quand celle-ci est colorée.
+ButtonStyle appBarButtonStyle(BuildContext context) {
+  final color = Theme.of(context).appBarTheme.foregroundColor;
+  return TextButton.styleFrom(
+    foregroundColor: color,
+    disabledForegroundColor: color?.withValues(alpha: 0.6),
+  );
+}

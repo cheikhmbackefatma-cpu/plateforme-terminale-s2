@@ -1,3 +1,4 @@
+import 'data/bac_repository.dart';
 import 'data/class_repository.dart';
 import 'data/evaluation_repository.dart';
 import 'data/exercise_repository.dart';
@@ -15,6 +16,7 @@ class AppServices {
     required this.evaluations,
     required this.sync,
     required this.tracking,
+    required this.bac,
     this.push,
   });
 
@@ -24,5 +26,6 @@ class AppServices {
   final EvaluationRepository evaluations;
   final SyncService sync;
   final TrackingRepository tracking;
+  final BacRepository bac;
   final PushService? push;
 }
