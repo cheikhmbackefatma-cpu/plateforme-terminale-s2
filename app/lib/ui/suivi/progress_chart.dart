@@ -114,7 +114,7 @@ class _ProgressChartState extends State<ProgressChart> {
                           left: _left,
                           line: primary,
                           muted: muted,
-                          grid: theme.dividerColor,
+                          grid: const Color(0xFFE6EAF3),
                           surface: theme.colorScheme.surface,
                           labelStyle: theme.textTheme.labelSmall!.copyWith(
                             color: muted,
