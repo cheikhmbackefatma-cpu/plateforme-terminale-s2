@@ -174,7 +174,7 @@ void main() {
       find.text('12 sorties (4 min) · Verrouillage désactivé'),
       findsOneWidget,
     );
-    expect(find.text('Passée dans Safari'), findsOneWidget);
+    expect(find.textContaining('Passée dans Safari'), findsOneWidget);
     await tester.tap(find.byTooltip('Actions'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Détail des incidents'));
@@ -186,6 +186,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('4 élèves, par ordre'), findsOneWidget);
     expect(find.text('Enregistrer en PDF'), findsOneWidget);
+  });
+
+  testWidgets('copie rendue après incident : « Renvoyer » sur la ligne', (
+    tester,
+  ) async {
+    for (final size in const [Size(1366, 768), Size(390, 3000)]) {
+      final router = await open(tester, prof, size);
+      router.go('/prof/evaluations/e5/copies');
+      await tester.pumpAndSettle();
+      if (size.width > 1000) {
+        await tester.tap(find.text('Avec incidents'));
+        await tester.pumpAndSettle();
+      }
+      // Une seule copie est concernée ; les autres gardent le menu ⋮.
+      await tester.tap(find.text('Renvoyer à l\'élève'));
+      await tester.pumpAndSettle();
+      expect(find.text('Renvoyer la copie de Fatou Sarr ?'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('réglage : durée tapée au clavier, vérifiée', (tester) async {

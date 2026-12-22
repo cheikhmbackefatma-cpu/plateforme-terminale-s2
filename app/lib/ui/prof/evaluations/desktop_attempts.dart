@@ -118,8 +118,8 @@ class _DesktopAttemptsState extends State<DesktopAttempts> {
             ('Élève', 5),
             ('Note / 20', 4),
             ('Rendue le', 3),
-            ('Temps passé', 2),
-            ('Surveillance', 7),
+            ('Durée', 2),
+            ('Surveillance', 6),
           ],
           rows: [
             for (final r in shown)
@@ -140,7 +140,18 @@ class _DesktopAttemptsState extends State<DesktopAttempts> {
                 ],
               ),
           ],
-          actions: [for (final r in shown) _menu(r)],
+          actionsWidth: 234,
+          actions: [
+            for (final r in shown)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (r.submitReason == 'incident' && !_reopened(r))
+                    ReopenButton(onPressed: () => widget.onReopen(r)),
+                  _menu(r),
+                ],
+              ),
+          ],
         ),
       ],
     );
@@ -229,6 +240,28 @@ class _DesktopAttemptsState extends State<DesktopAttempts> {
           child: const Text('Renvoyer à l\'élève'),
         ),
     ],
+  );
+}
+
+/// Copie rendue après un incident : redonner la main à l'élève sans chercher
+/// dans le menu ⋮.
+class ReopenButton extends StatelessWidget {
+  const ReopenButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      backgroundColor: maquetteTint,
+      foregroundColor: maquetteTintText,
+      shape: const StadiumBorder(),
+    ),
+    icon: const Icon(Icons.replay, size: 18),
+    label: const Text('Renvoyer à l\'élève'),
+    onPressed: onPressed,
   );
 }
 

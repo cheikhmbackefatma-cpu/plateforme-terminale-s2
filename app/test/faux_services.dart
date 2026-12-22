@@ -160,6 +160,7 @@ AttemptRow attempt(
   double? note,
   String paper = 'aucune',
   List<Incident> incidents = const [],
+  String reason = 'eleve',
 }) => AttemptRow(
   id: id,
   evaluationId: evalId,
@@ -173,7 +174,7 @@ AttemptRow attempt(
   submittedAt: now.subtract(const Duration(hours: 5)),
   note20: note,
   late: false,
-  submitReason: 'eleve',
+  submitReason: reason,
   incidents: incidents,
   elapsedSeconds: 300,
   paperStatus: paper,
@@ -189,6 +190,7 @@ final allAttempts = [
     'e5',
     1,
     paper: 'recue',
+    reason: 'incident',
     incidents: [
       for (var i = 0; i < 12; i++)
         Incident(

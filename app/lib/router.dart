@@ -318,6 +318,7 @@ GoRouter buildRouter(AppServices s) {
                       (state) => AttemptsPage(
                         repo: s.evaluations,
                         classes: s.classes,
+                        profName: session.profile?.fullName ?? '',
                         evaluationId: state.pathParameters['id']!,
                       ),
                     ),

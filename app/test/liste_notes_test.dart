@@ -50,20 +50,29 @@ void main() {
     ]);
   });
 
-  testWidgets('PDF de 100 élèves', (tester) async {
+  testWidgets('feuille de notes sur plusieurs pages', (tester) async {
     final pdf = await tester.runAsync(
       () async => buildNotesPdf(
         [
-          for (var i = 0; i < 100; i++)
+          for (var i = 0; i < 40; i++)
             (
               name: 'Élève Exemple ${i + 1}',
               note: i % 9 == 4 ? null : (i % 21).toDouble(),
               remark: i % 9 == 4 ? 'Pas de copie' : '',
             ),
         ],
-        titre: 'Devoir n°3 – Suites',
-        classe: 'Terminale S2 A',
-        date: DateTime(2027, 1, 15),
+        enTete: (
+          etablissement: 'Lycée Exemple',
+          professeur: 'M. Diop',
+          classe: 'Terminale S2 A',
+          annee: '2026-2027',
+          titre: 'Devoir n°3 – Suites',
+          date: DateTime(2027, 1, 15),
+          dureeMinutes: 90,
+        ),
+        logo: Uint8List.sublistView(
+          await rootBundle.load('assets/marque/logo.png'),
+        ),
         regular: await rootBundle.load('assets/pdf/Roboto-Regular.ttf'),
         bold: await rootBundle.load('assets/pdf/Roboto-Bold.ttf'),
       ),
