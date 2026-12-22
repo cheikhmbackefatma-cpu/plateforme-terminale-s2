@@ -20,6 +20,18 @@ String classTopic(String classId) => 'classe_$classId';
   Set<String> wanted,
 ) => (add: wanted.difference(current), remove: current.difference(wanted));
 
+/// Texte d'état des notifications montré à l'élève.
+String pushStatusText({required bool denied, required int classes}) {
+  if (denied) {
+    return 'Refusées sur ce téléphone : autorisez-les dans les réglages '
+        'Android (Applications > BacEnPoche > Notifications)';
+  }
+  if (classes == 0) {
+    return 'Aucune classe : demandez à votre professeur de vous ajouter';
+  }
+  return classes == 1 ? 'Activées pour votre classe' : 'Activées pour $classes classes';
+}
+
 /// Notifications « nouveau devoir » (Android et iPhone uniquement).
 class PushService {
   PushService(this._session, this._classes, this._store);
@@ -34,8 +46,12 @@ class PushService {
   final _incoming = StreamController<String>.broadcast();
   Stream<String> get incoming => _incoming.stream;
 
+  /// État affiché à l'élève (page Mon profil) ; null = pas encore connu.
+  final status = ValueNotifier<String?>(null);
+
   bool _ready = false;
   bool _syncing = false;
+  bool _again = false;
 
   static bool get supported =>
       !kIsWeb &&
@@ -44,7 +60,12 @@ class PushService {
           defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<void> start() async {
-    if (!supported) return;
+    if (!supported) {
+      status.value = kIsWeb || !AppConfig.firebaseConfigured
+          ? 'Non disponibles sur cet appareil'
+          : 'Non disponibles sur ordinateur';
+      return;
+    }
     try {
       await Firebase.initializeApp(
         options: const FirebaseOptions(
@@ -61,40 +82,63 @@ class PushService {
       _session.addListener(_sync);
       await _sync();
     } catch (e) {
+      status.value = 'Indisponibles : $e';
       debugPrint('Notifications indisponibles : $e');
     }
   }
 
+  /// Relance l'abonnement (ouverture de l'accueil, bouton Actualiser).
+  Future<void> resync() => _sync();
+
   Future<void> _sync() async {
-    if (!_ready || _syncing || _session.loading) return;
+    if (!_ready || _session.loading) return;
+    if (_syncing) {
+      // Un changement arrivé pendant l'abonnement : on refera un tour après.
+      _again = true;
+      return;
+    }
     _syncing = true;
     try {
       final profile = _session.profile;
       final wanted = <String>{};
       if (profile != null && !profile.isProf) {
         final messaging = FirebaseMessaging.instance;
-        await messaging.requestPermission();
+        final settings = await messaging.requestPermission();
         for (final c in await _classes.myClasses()) {
           wanted.add(classTopic(c.id));
         }
+        // Tous les abonnements à chaque fois (sans effet s'ils existent déjà) :
+        // un abonnement perdu côté Firebase est ainsi réparé.
+        for (final t in wanted) {
+          await messaging.subscribeToTopic(t);
+        }
+        status.value = pushStatusText(
+          denied: settings.authorizationStatus == AuthorizationStatus.denied,
+          classes: wanted.length,
+        );
+      } else {
+        status.value = null;
       }
       final raw = await _store.read(_topicsKey);
       final current = raw == null
           ? <String>{}
           : (jsonDecode(raw) as List).cast<String>().toSet();
-      final changes = topicChanges(current, wanted);
-      for (final t in changes.add) {
-        await FirebaseMessaging.instance.subscribeToTopic(t);
-      }
-      for (final t in changes.remove) {
+      for (final t in topicChanges(current, wanted).remove) {
         await FirebaseMessaging.instance.unsubscribeFromTopic(t);
       }
       await _store.write(_topicsKey, jsonEncode(wanted.toList()));
     } catch (e) {
       // Hors ligne ou service Google absent : on réessaiera au prochain changement.
+      status.value = 'Inscription impossible pour l\'instant (réessayez avec '
+          'internet) : $e';
       debugPrint('Abonnement aux notifications impossible : $e');
     } finally {
       _syncing = false;
     }
+    if (_again) {
+      _again = false;
+      await _sync();
+    }
   }
+
 }

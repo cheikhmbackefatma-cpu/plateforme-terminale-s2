@@ -148,7 +148,11 @@ Deno.serve(async (req) => {
       );
       if (!res.ok) return json({ error: `FCM : ${res.status} ${await res.text()}` }, 502);
     }
-    return json({ sent: true });
+    // project_id renvoyé pour que l'app vérifie que la clé vient du même projet
+    // Firebase qu'elle (sinon Firebase accepte l'envoi mais aucun téléphone ne
+    // le reçoit). Visible aussi dans les journaux de la fonction.
+    console.log(`Envoyé via Firebase ${sa.project_id} à ${classIds.length} classe(s)`);
+    return json({ sent: true, project_id: sa.project_id, classes: classIds.length });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }

@@ -47,6 +47,8 @@ class _EleveHomePageState extends State<EleveHomePage> {
   void initState() {
     super.initState();
     _load();
+    // Abonnements aux notifications revérifiés à chaque ouverture de l'accueil.
+    widget.services.push?.resync();
     // Notification reçue app ouverte : on prévient et on met la liste à jour.
     _push = widget.services.push?.incoming.listen((title) {
       if (!mounted) return;

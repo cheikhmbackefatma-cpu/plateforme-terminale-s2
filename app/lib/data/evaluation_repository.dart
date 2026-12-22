@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/erreurs.dart';
 import '../domain/attempt.dart';
 import '../domain/evaluation_package.dart';
 import '../domain/exercise.dart';
@@ -412,17 +413,21 @@ class EvaluationRepository {
 
   /// Prévient les élèves de la classe (notification « Nouveau devoir »).
   /// Renvoie false si les notifications ne sont pas installées sur le serveur.
-  Future<bool> notifyStudents(String evaluationId) async {
+  /// Envoie la notification « Nouveau devoir » à la classe. Renvoie `null` si
+  /// elle est partie, sinon la raison de l'échec (affichée au prof).
+  Future<String?> notifyStudents(String evaluationId) async {
     try {
       final res = await _client.functions.invoke(
         'notify-class',
         body: {'evaluation_id': evaluationId},
       );
-      return res.status == 200;
-    } catch (_) {
-      return false;
+      if (res.status != 200) return 'réponse ${res.status} du serveur.';
+      return wrongFirebaseProject(res.data);
+    } catch (e) {
+      return notifyErrorMessage(e);
     }
   }
+
 
   /// Retire une évaluation publiée : elle n'est plus proposée aux élèves qui
   /// ne l'ont pas faite. Les copies et les notes sont gardées.
