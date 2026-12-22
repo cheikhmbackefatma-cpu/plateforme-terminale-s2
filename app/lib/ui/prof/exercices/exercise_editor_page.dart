@@ -144,14 +144,9 @@ class _ExerciseEditorPageState extends State<ExerciseEditorPage> {
         RegExp(r'\.pdf$', caseSensitive: false),
         '',
       );
-      for (final (i, page) in pages.indexed) {
-        final path = await widget.repo.uploadImage(
-          page,
-          '$base-page${i + 1}.jpg',
-        );
-        if (!mounted) return;
-        setState(() => _exercise!.images.add(path));
-      }
+      final paths = await widget.repo.uploadPages(pages, base);
+      if (!mounted) return;
+      setState(() => _exercise!.images.addAll(paths));
       _touch();
       if (mounted) {
         showInfo(

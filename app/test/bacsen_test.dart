@@ -69,6 +69,9 @@ class FakeServer {
   final files = <String, List<int>>{};
   bool refuseInsert = false;
 
+  /// Page dont l'envoi échoue.
+  String? refusePage;
+
   late final client = SupabaseClient(
     'http://localhost',
     'test',
@@ -97,6 +100,9 @@ class FakeServer {
       if (path.startsWith('/storage/v1/object/')) {
         final name = path.split('/').last;
         if (req.method == 'POST') {
+          if (refusePage != null && name.endsWith(refusePage!)) {
+            return json({'message': 'refusé'}, 400);
+          }
           files[name] = req.bodyBytes;
           return json({'Key': 'bacsen/$name', 'Id': name});
         }
@@ -134,6 +140,33 @@ void main() {
   });
 
   group('dépôt', () {
+    test('longue épreuve : pages dans l\'ordre, rien ne reste si une page '
+        'échoue', () async {
+      final server = FakeServer();
+      final repo = BacRepository(server.client, MemoryStore());
+      Future<String> send() => repo.save(
+        year: 2025,
+        session: BacSession.normale,
+        subject: 'Mathématiques',
+        pages: [for (var i = 0; i < 11; i++) Uint8List(i + 1)],
+      );
+      server.refusePage = '-epreuve-3.jpg';
+      await expectLater(send(), throwsA(anything));
+      expect(server.files, isEmpty);
+      expect(server.rows, isEmpty);
+
+      server.refusePage = null;
+      await send();
+      final pages = (await repo.list()).$1.single.pages;
+      expect([
+        for (final p in pages) server.files[p]!.isNotEmpty,
+      ], everyElement(isTrue));
+      expect(
+        [for (final p in pages) p.split('-epreuve-').last],
+        [for (var i = 1; i <= 11; i++) '$i.jpg'],
+      );
+    });
+
     test('publier, ajouter la correction, remplacer l\'épreuve', () async {
       final server = FakeServer();
       final repo = BacRepository(server.client, MemoryStore());
