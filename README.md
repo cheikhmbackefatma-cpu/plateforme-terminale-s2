@@ -195,6 +195,18 @@ désinstaller (les copies hors ligne des élèves sont conservées). Sans ce sec
 signé avec une clé debug changeante (désinstallation obligatoire à chaque mise à jour).
 Ne jamais perdre ce mot de passe ni changer ce fichier.
 
+## IA intégrée pour créer les QCM (Gemini, gratuit)
+Dans **Exercices → Créer un QCM avec une IA**, le prof tape l'énoncé ou joint une photo
+ou un PDF, puis clique sur **Générer le QCM avec l'IA**. La fonction `generate-qcm`
+envoie l'exercice à Gemini (Google) et renvoie un QCM corrigé, ouvert en brouillon :
+le prof le relit avant de publier. Le copier-coller avec une IA externe reste
+disponible en secours.
+
+Mise en place : créer une clé gratuite sur https://aistudio.google.com/apikey,
+la mettre dans le secret Supabase `GEMINI_API_KEY`, puis déployer la fonction
+`generate-qcm`. La clé ne quitte jamais le serveur. Facultatif : `GEMINI_MODEL`
+(par défaut `gemini-flash-latest`, secours `gemini-flash-lite-latest`).
+
 ## Tests
 ```bash
 cd app && flutter analyze && flutter test      # app

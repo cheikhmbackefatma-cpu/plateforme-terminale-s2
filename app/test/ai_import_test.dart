@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plateforme_s2/domain/ai_import.dart';
 import 'package:plateforme_s2/domain/exercise.dart';
@@ -106,5 +108,43 @@ Bonne révision !''');
     );
     e.questions.single.verified = true;
     expect(e.publishProblems(), isEmpty);
+  });
+
+  group('fichiers joints à l\'IA', () {
+    AiFile file(String name, int size) => AiFile(
+      name: name,
+      mimeType: aiMimeType(name)!,
+      bytes: Uint8List(size),
+    );
+
+    test('type déduit du nom : PDF et photos acceptés, le reste refusé', () {
+      expect(aiMimeType('Sujet Bac 2024.PDF'), 'application/pdf');
+      expect(aiMimeType('photo.jpeg'), 'image/jpeg');
+      expect(aiMimeType('IMG_0001.HEIC'), 'image/heic');
+      expect(aiMimeType('exercice.docx'), isNull);
+    });
+
+    test('limite de nombre et de taille', () {
+      expect(checkAiFile([], 'a.pdf', 1000), isNull);
+      expect(checkAiFile([], 'a.docx', 10), contains('photo ou un PDF'));
+      final four = [for (var i = 0; i < maxAiFiles; i++) file('p$i.jpg', 10)];
+      expect(checkAiFile(four, 'b.jpg', 10), contains('au plus'));
+      expect(
+        checkAiFile([file('gros.pdf', maxAiBytes - 5)], 'b.jpg', 10),
+        contains('trop lourds'),
+      );
+    });
+
+    test('réponse de l\'IA du serveur : JSON pur lu comme le copier-coller', () {
+      final r = parse('''
+{"titre": "Limites", "chapitre": "Fonctions logarithmes", "difficulte": 1,
+ "enonce": "Soit \$f(x)=\\ln x\$", "questions": [
+  {"type": "vrai_faux", "enonce": "\$\\lim_{x\\to+\\infty} f(x) = +\\infty\$", "reponse": true, "points": 1, "corrige": "croissance"}
+ ]}
+''');
+      expect(r.exercise.questions.single.answer.boolValue, isTrue);
+      expect(r.suggestedChapter?.id, 4);
+      expect(r.exercise.source, 'ia');
+    });
   });
 }
