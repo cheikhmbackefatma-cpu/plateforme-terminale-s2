@@ -4,8 +4,8 @@ import '../../domain/tracking.dart';
 import '../desktop.dart';
 import '../desktop_widgets.dart';
 import '../widgets/maquette.dart';
+import '../eleve/eleve_widgets.dart';
 import '../eleve/evaluations/evaluations_section.dart' show formatDate;
-import 'note_style.dart';
 import 'progress_chart.dart';
 
 /// Courbe et détail d'un élève, évaluation par évaluation.
@@ -23,7 +23,6 @@ class StudentProgressView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final avg = grid.studentAverage(student.id);
     final done = grid.evaluations
         .where((e) => grid.cell(student.id, e.id) != null)
@@ -42,34 +41,44 @@ class StudentProgressView extends StatelessWidget {
       ],
     );
     if (isDesktop(context)) return _desktop(avg, done, chart, curve.isEmpty);
-    final summary = <Widget>[
-      Wrap(
-        spacing: 32,
-        runSpacing: 8,
-        children: [
-          _Figure(
-            label: 'Moyenne',
-            value: avg == null ? '—' : '${formatNote(avg)} / 20',
-          ),
-          _Figure(
-            label: 'Évaluations faites',
-            value: '$done / ${grid.evaluations.length}',
-          ),
-        ],
-      ),
-      const SizedBox(height: 16),
-      Text('Évolution', style: theme.textTheme.titleMedium),
-      const SizedBox(height: 8),
-      chart,
-    ];
-    final details = <Widget>[
-      Text('Détail', style: theme.textTheme.titleMedium),
-      for (final e in grid.evaluations.reversed)
-        _detail(context, e, grid.cell(student.id, e.id)),
-    ];
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [...summary, const SizedBox(height: 16), ...details],
+      children: [
+        EvenRow(
+          children: [
+            FigureTile(
+              label: 'Moyenne',
+              value: avg == null ? '—' : note2(avg),
+              suffix: avg == null ? '' : '/ 20',
+            ),
+            FigureTile(
+              label: 'Évaluations faites',
+              value: '$done',
+              suffix: 'sur ${grid.evaluations.length}',
+            ),
+          ],
+        ),
+        const SectionTitle('Évolution'),
+        StudentCard(child: chart),
+        const SectionTitle('Détail des notes'),
+        StudentCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (grid.evaluations.isEmpty)
+                const EmptyState(
+                  icon: Icons.assignment_outlined,
+                  title: 'Aucune évaluation pour le moment',
+                ),
+              for (final (i, e) in grid.evaluations.reversed.indexed) ...[
+                if (i > 0) eleveRowLine,
+                _detail(e, grid.cell(student.id, e.id)),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -152,14 +161,7 @@ class StudentProgressView extends StatelessWidget {
         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
       Text(formatDate(e.date)),
-      if (n != null)
-        NotePill(n)
-      else if (r == null)
-        const StatusTag.neutral('Non faite')
-      else if (r.paperPending)
-        const StatusTag.todo('À corriger')
-      else
-        const StatusTag.neutral('En attente'),
+      _state(r),
       Text(avg == null ? '—' : note2(avg)),
       Text(
         gap == null ? '—' : '${gap >= 0 ? '+' : '−'}${note2(gap.abs())}',
@@ -175,59 +177,48 @@ class StudentProgressView extends StatelessWidget {
     ];
   }
 
-  Widget _detail(BuildContext context, TrackedEvaluation e, TrackedResult? r) {
-    final avg = grid.evaluationAverage(e.id);
-    final n = r?.note20;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(e.title),
-      subtitle: Text(
-        [
-          formatDate(e.date),
-          if (avg != null) 'moyenne de la classe ${formatNote(avg)}',
-        ].join(' · '),
-      ),
-      trailing: Container(
-        width: 96,
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: n == null ? null : noteBackground(n),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          n != null
-              ? '${formatNote(n)} / 20'
-              : r == null
-              ? 'non faite'
-              : r.paperPending
-              ? 'à corriger'
-              : 'en attente',
-        ),
-      ),
-    );
+  /// Note, ou état de la copie quand il n'y en a pas encore.
+  Widget _state(TrackedResult? r) {
+    if (r?.note20 case final n?) return NotePill(n);
+    if (r == null) return const StatusTag.neutral('Non faite');
+    return r.paperPending
+        ? const StatusTag.todo('À corriger')
+        : const StatusTag.neutral('En attente');
   }
-}
 
-class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+  /// Téléphone : une ligne par évaluation.
+  Widget _detail(TrackedEvaluation e, TrackedResult? r) {
+    final avg = grid.evaluationAverage(e.id);
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  e.title,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    formatDate(e.date),
+                    if (avg != null) 'classe ${note2(avg)}',
+                  ].join(' · '),
+                  style: eleveSecondary,
+                ),
+              ],
+            ),
           ),
-        ),
-        Text(value, style: theme.textTheme.headlineSmall),
-      ],
+          const SizedBox(width: 10),
+          _state(r),
+        ],
+      ),
     );
   }
 }

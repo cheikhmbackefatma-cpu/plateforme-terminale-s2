@@ -8,6 +8,7 @@ import '../../services.dart';
 import '../desktop.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
+import 'eleve_widgets.dart';
 import 'sign_out.dart';
 
 /// Initiales affichées à la place d'une photo : « Moussa Fall » → « MF ».
@@ -104,7 +105,6 @@ class _ProfilPageState extends State<ProfilPage> {
           final desktop = isDesktop(context);
           final header = [
             _header(me, s.sync.online),
-            const SizedBox(height: 14),
             EvenRow(
               children: [
                 FigureTile(
@@ -212,54 +212,73 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Widget _header(Profile me, bool online) {
-    final color = online ? const Color(0xFF2E7D32) : Maquette.grey;
-    return Column(
-      children: [
-        Stack(
-          children: [
-            CircleAvatar(
-              radius: 42,
-              backgroundColor: maquetteTint,
-              foregroundColor: maquetteTintText,
-              child: Text(
-                initials(me.fullName),
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
+    final color = online ? eleveGreen : Maquette.grey;
+    return StudentCard(
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          Stack(
+            children: [
+              CircleAvatar(
+                radius: 36,
+                backgroundColor: maquetteTint,
+                foregroundColor: maquetteTintText,
+                child: Text(
+                  initials(me.fullName),
+                  textScaler: TextScaler.noScaling,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              right: 4,
-              bottom: 4,
-              child: Container(
-                width: 19,
-                height: 19,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
+              Positioned(
+                right: 1,
+                bottom: 1,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                  ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  me.fullName,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    height: 1.2,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  ['Élève', for (final c in _classes) c.name].join(' · '),
+                  style: eleveSecondary,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  online ? 'En ligne' : 'Hors ligne',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          me.fullName,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-        ),
-        Text(
-          ['Élève', for (final c in _classes) c.name].join(' · '),
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Maquette.grey),
-        ),
-        Text(
-          online ? 'En ligne' : 'Hors ligne',
-          style: TextStyle(color: color, fontWeight: FontWeight.w500),
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -277,56 +296,57 @@ class _Rows extends StatelessWidget {
   final List<_RowData> rows;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Material(
-      color: Maquette.greyBg,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (final (i, r) in rows.indexed) ...[
-            if (i > 0) const Divider(height: 1),
-            InkWell(
-              onTap: r.onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(r.icon, color: Maquette.blue),
+  Widget build(BuildContext context) => StudentCard(
+    padding: EdgeInsets.zero,
+    child: Column(
+      children: [
+        for (final (i, r) in rows.indexed) ...[
+          if (i > 0) eleveRowLine,
+          InkWell(
+            onTap: r.onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 54),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Icon(r.icon, size: 22, color: Maquette.blue),
+                    const SizedBox(width: 12),
+                    if (r.value == null) ...[
+                      Expanded(
+                        child: Text(
+                          r.label,
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, color: Maquette.blue),
+                    ] else ...[
+                      Text(
+                        r.label,
+                        style: eleveSecondary.copyWith(fontSize: 15),
+                      ),
                       const SizedBox(width: 12),
-                      if (r.value == null) ...[
-                        Expanded(
-                          child: Text(
-                            r.label,
-                            style: const TextStyle(fontSize: 15),
+                      Expanded(
+                        child: Text(
+                          r.value!,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const Icon(Icons.chevron_right, color: Maquette.blue),
-                      ] else ...[
-                        Text(r.label, style: const TextStyle(fontSize: 15)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            r.value!,
-                            textAlign: TextAlign.end,
-                            style: const TextStyle(color: Maquette.grey),
-                          ),
-                        ),
-                      ],
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     ),
   );
 }
@@ -393,33 +413,40 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         key: _form,
         child: MaquettePage(
           children: [
-            const InfoCard(
-              icon: Icons.verified_user,
-              iconColor: Color(0xFF2E7D32),
-              color: Maquette.onlineBg,
-              title: 'Votre mot de passe',
-              subtitle: 'Choisissez un mot de passe que vous seul connaissez.',
+            StudentCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CardLine(
+                    leading: IconTile(Icons.lock_outline),
+                    title: 'Votre mot de passe',
+                    detail:
+                        'Choisissez un mot de passe que vous seul connaissez.',
+                  ),
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: !_visible,
+                    decoration: _decoration(
+                      'Nouveau mot de passe',
+                      helper: '8 caractères au minimum',
+                    ),
+                    validator: validatePassword,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _confirm,
+                    obscureText: !_visible,
+                    decoration: _decoration('Confirmer le mot de passe'),
+                    validator: (v) => v != _password.text
+                        ? 'Les mots de passe ne correspondent pas'
+                        : null,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
-            TextFormField(
-              controller: _password,
-              obscureText: !_visible,
-              decoration: _decoration(
-                'Nouveau mot de passe',
-                helper: '8 caractères au minimum',
-              ),
-              validator: validatePassword,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _confirm,
-              obscureText: !_visible,
-              decoration: _decoration('Confirmer le mot de passe'),
-              validator: (v) => v != _password.text
-                  ? 'Les mots de passe ne correspondent pas'
-                  : null,
-            ),
-            const SizedBox(height: 20),
             FilledButton(
               style: maquetteButton(Maquette.blue),
               onPressed: _busy ? null : _submit,

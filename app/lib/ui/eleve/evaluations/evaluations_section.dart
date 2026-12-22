@@ -6,9 +6,12 @@ import '../../../data/evaluation_repository.dart';
 import '../../../data/sync_service.dart';
 import '../../../domain/attempt.dart';
 import '../../../domain/evaluation_package.dart';
-import '../../suivi/note_style.dart';
+import '../../../domain/paper.dart';
+import '../../desktop.dart';
+import '../../desktop_widgets.dart' show compte;
 import '../../widgets/common.dart';
 import '../../widgets/maquette.dart';
+import '../eleve_widgets.dart';
 import 'paper_capture_page.dart';
 
 String formatDate(DateTime d) {
@@ -27,18 +30,42 @@ class SyncBanner extends StatelessWidget {
     return ListenableBuilder(
       listenable: sync,
       builder: (context, _) {
+        final ok = sync.online && sync.pending == 0;
         final text = sync.pending == 0
             ? 'Toutes vos copies sont envoyées'
-            : '${sync.pending} copie(s) en attente d\'envoi'
+            : '${compte(sync.pending, 'copie')} en attente d\'envoi'
                   '${sync.lastError != null ? ' : ${sync.lastError}' : ''}';
-        return InfoCard(
-          icon: sync.online ? Icons.cloud_done : Icons.cloud_off,
-          iconColor: sync.online ? const Color(0xFF2E7D32) : Maquette.red,
-          color: sync.online ? Maquette.onlineBg : Maquette.redBg,
-          title: sync.online ? 'En ligne' : 'Hors ligne',
-          subtitle: text,
-          action: sync.pending > 0 && sync.online
-              ? IconButton(
+        return StudentCard(
+          accent: ok ? eleveGreen : Maquette.orange,
+          color: ok ? Maquette.onlineBg : Maquette.orangeBg,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            children: [
+              Icon(
+                sync.online ? Icons.cloud_done : Icons.cloud_off,
+                size: 22,
+                color: ok ? eleveGreen : const Color(0xFFB85200),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    text: sync.online ? 'En ligne' : 'Hors ligne',
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: ' · $text',
+                        style: const TextStyle(fontWeight: FontWeight.normal),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (sync.pending > 0 && sync.online)
+                IconButton(
                   tooltip: 'Envoyer maintenant',
                   icon: sync.syncing
                       ? const SizedBox.square(
@@ -47,8 +74,9 @@ class SyncBanner extends StatelessWidget {
                         )
                       : const Icon(Icons.sync),
                   onPressed: sync.syncNow,
-                )
-              : null,
+                ),
+            ],
+          ),
         );
       },
     );
@@ -247,16 +275,24 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
+              style: eleveSecondary,
               'Durée : ${e.durationMinutes} min. Le chrono démarre dès '
               'l\'ouverture et continue même si vous quittez l\'application.',
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: ctrl,
               autofocus: true,
               textCapitalization: TextCapitalization.characters,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 20,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w600,
+              ),
               decoration: const InputDecoration(
-                labelText: 'Clé d\'accès donnée par le professeur',
+                labelText: 'Clé d\'accès',
+                helperText: 'Donnée par le professeur',
               ),
             ),
           ],
@@ -287,22 +323,21 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
           );
         }
         if (snap.hasError) {
-          return const Card(
-            child: ListTile(
-              leading: Icon(Icons.cloud_off),
-              title: Text('Évaluations indisponibles hors ligne'),
-              subtitle: Text(
-                'Connectez-vous une première fois avec internet pour les voir.',
-              ),
+          return const StudentCard(
+            child: EmptyState(
+              icon: Icons.cloud_off,
+              title: 'Évaluations indisponibles hors ligne',
+              detail: 'Connectez-vous une première fois avec internet pour les voir.',
             ),
           );
         }
         final (items, fromCache) = snap.data!;
         if (items.isEmpty) {
-          return const Card(
-            child: ListTile(
-              leading: Icon(Icons.assignment_outlined),
-              title: Text('Aucune évaluation pour le moment'),
+          return const StudentCard(
+            child: EmptyState(
+              icon: Icons.assignment_outlined,
+              title: 'Aucune évaluation pour le moment',
+              detail: 'Elles apparaîtront ici dès leur publication.',
             ),
           );
         }
@@ -319,151 +354,233 @@ class EvaluationsSectionState extends State<EvaluationsSection> {
             if (fromCache)
               const Padding(
                 padding: EdgeInsets.only(bottom: 8),
-                child: Text('Liste enregistrée sur le téléphone (hors ligne).'),
+                child: Text(
+                  'Liste enregistrée sur l\'appareil (hors ligne).',
+                  style: eleveSecondary,
+                ),
               ),
-            for (final it in others) _card(context, it),
-            if (others.isEmpty) const Text('Aucune autre évaluation.'),
+            if (others.isEmpty)
+              const Text('Aucune autre évaluation.', style: eleveSecondary)
+            else if (isDesktop(context))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _table(others),
+              )
+            else
+              for (final it in others) _card(context, it),
           ],
         );
       },
     );
   }
 
+  /// Tableau des évaluations (ordinateur), comme ceux du prof.
+  Widget _table(List<_Item> items) => DesktopTable(
+    columns: const [('Évaluation', 6), ('État', 3), ('À savoir', 5), ('', 4)],
+    rows: [
+      for (final it in items)
+        if (_describe(it) case final d)
+          (
+            onTap: null,
+            cells: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: CardLine(
+                  leading: d.leading,
+                  title: it.info.title,
+                  detail: '${it.info.durationMinutes} min',
+                ),
+              ),
+              d.tag,
+              Text(_sentence(d.detail), style: eleveSecondary),
+              Align(alignment: Alignment.centerRight, child: d.action),
+            ],
+          ),
+    ],
+  );
+
+  static String _sentence(String s) => s[0].toUpperCase() + s.substring(1);
+
+  /// Carte d'une évaluation (téléphone, et copie à reprendre partout).
   Widget _card(BuildContext context, _Item it) {
+    final d = _describe(it);
+    final returned = it.reopen != null;
+    return StudentCard(
+      color: returned ? Maquette.orangeBg : Colors.white,
+      accent: returned ? Maquette.orange : null,
+      child: Column(
+        children: [
+          CardLine(
+            leading: d.leading,
+            title: it.info.title,
+            // Copie renvoyée : seul le temps accordé compte.
+            detail: returned
+                ? _sentence(d.detail)
+                : '${it.info.durationMinutes} min · ${d.detail}',
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: d.tag),
+              if (d.action != null) ...[const SizedBox(width: 8), d.action!],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Ce qui est affiché pour une évaluation : icône ou note, état, précision
+  /// utile à l'élève et bouton.
+  ({Widget leading, StatusTag tag, String detail, Widget? action}) _describe(
+    _Item it,
+  ) {
     final e = it.info;
     final now = DateTime.now();
     final busy = _busy.contains(e.id);
     final local = it.local;
-    final reopen = it.reopen;
-    final note = it.server?.note20 ?? local?.note20;
-    final resumed = local != null && local.status == AttemptStatus.enCours;
-    final finished =
-        reopen == null && !resumed && (it.server != null || local != null);
 
-    String status;
-    Widget? action;
-    final paperMissing =
-        e.hasPaper &&
-        local != null &&
-        local.status != AttemptStatus.enCours &&
-        local.paperPages == null;
-    if (reopen != null) {
-      final minutes = reopen.minutes ?? e.durationMinutes;
-      if (!it.downloaded) {
-        status =
-            'Copie renvoyée par le professeur · téléchargez le devoir pour '
-            'la reprendre';
-        action = PillButton(
-          'Télécharger',
-          tonal: true,
-          onPressed: busy ? null : () => _download(e),
-        );
-      } else {
-        status = 'Copie renvoyée par le professeur · $minutes min accordées';
-        action = PillButton(
-          'Reprendre',
-          onPressed: busy ? null : () => _start(e, local, reopen: reopen),
-        );
-      }
-    } else if (finished) {
-      final auto = it.server?.autoScore ?? local?.autoScore;
-      final autoTotal = it.server?.autoTotal ?? local?.autoTotal;
-      status = note != null
-          ? 'Terminée · note ${note.toStringAsFixed(2).replaceAll('.', ',')} / 20'
-          : e.hasPaper && auto != null
-          ? 'Partie automatique : $auto / $autoTotal · copie papier en correction'
-          : 'Terminée · copie en attente d\'envoi';
-      if (paperMissing) {
-        status = '$status · photos de la copie manquantes';
-        action = PillButton(
-          'Photographier',
-          tonal: true,
-          onPressed: () async {
-            await Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute<bool>(
-                builder: (_) => PaperCapturePage(
-                  repo: widget.repo,
-                  attempt: local,
-                  title: e.title,
-                  studentName: widget.studentName,
-                ),
+    if (it.reopen case final reopen?) {
+      return (
+        leading: const IconTile.warning(Icons.replay),
+        tag: const StatusTag.todo('Renvoyée par le professeur'),
+        detail: it.downloaded
+            ? '${reopen.minutes ?? e.durationMinutes} min accordées'
+            : 'téléchargez le devoir pour la reprendre',
+        action: it.downloaded
+            ? PillButton(
+                'Reprendre',
+                onPressed: busy ? null : () => _start(e, local, reopen: reopen),
+              )
+            : PillButton(
+                'Télécharger',
+                tonal: true,
+                onPressed: busy ? null : () => _download(e),
               ),
-            );
-            widget.sync.syncNow();
-            reload();
-          },
-        );
-      }
-      if (action == null &&
-          it.server != null &&
-          e.isClosed(now) &&
-          (local == null || local.status == AttemptStatus.envoyee)) {
-        action = TextButton(
-          onPressed: () => context.push('/eleve/corrige/${it.server!.id}'),
-          child: const Text('Corrigé'),
-        );
-      }
-    } else if (resumed) {
-      status = 'En cours · ${local.remainingSeconds(now) ~/ 60} min restantes';
-      action = PillButton(
-        'Reprendre',
-        onPressed: busy ? null : () => _start(e, local),
-      );
-    } else if (e.isClosed(now)) {
-      status = 'Fermée depuis le ${formatDate(e.closesAt)}';
-    } else if (!it.downloaded) {
-      status =
-          'À télécharger avant l\'épreuve'
-          '${e.packageSize != null ? ' (${(e.packageSize! / 1024).ceil()} Ko)' : ''}';
-      action = PillButton(
-        busy ? 'Un instant…' : 'Télécharger',
-        tonal: true,
-        onPressed: busy ? null : () => _download(e),
-      );
-    } else if (!e.isOpen(now)) {
-      status = 'Téléchargée · ouvre le ${formatDate(e.opensAt)}';
-    } else {
-      status = 'Prête · à faire avant le ${formatDate(e.closesAt)}';
-      action = PillButton(
-        'Commencer',
-        onPressed: busy ? null : () => _start(e, null),
       );
     }
+    if (local != null && local.status == AttemptStatus.enCours) {
+      return (
+        leading: const IconTile.warning(Icons.edit_note),
+        tag: const StatusTag.todo('En cours'),
+        detail: '${local.remainingSeconds(now) ~/ 60} min restantes',
+        action: PillButton(
+          'Reprendre',
+          onPressed: busy ? null : () => _start(e, local),
+        ),
+      );
+    }
+    if (it.server != null || local != null) return _finished(it, now);
+    if (e.isClosed(now)) {
+      return (
+        leading: const IconTile(
+          Icons.lock_outline,
+          background: Maquette.greyBg,
+          foreground: Maquette.grey,
+        ),
+        tag: const StatusTag('Fermée', bg: Maquette.greyBg, fg: Maquette.grey),
+        detail: 'fermée depuis le ${formatDate(e.closesAt)}',
+        action: null,
+      );
+    }
+    final when = e.isOpen(now)
+        ? 'à faire avant le ${formatDate(e.closesAt)}'
+        : 'ouvre le ${formatDate(e.opensAt)}';
+    if (!it.downloaded) {
+      return (
+        leading: const IconTile(Icons.cloud_download_outlined),
+        tag: const StatusTag.neutral('À télécharger'),
+        detail: [
+          if (e.packageSize != null) '${(e.packageSize! / 1024).ceil()} Ko',
+          when,
+        ].join(' · '),
+        action: PillButton(
+          busy ? 'Un instant…' : 'Télécharger',
+          tonal: true,
+          onPressed: busy ? null : () => _download(e),
+        ),
+      );
+    }
+    if (!e.isOpen(now)) {
+      return (
+        leading: const IconTile(Icons.event_outlined),
+        tag: const StatusTag.neutral('Téléchargée'),
+        detail: when,
+        action: null,
+      );
+    }
+    return (
+      leading: const IconTile.ok(Icons.timer_outlined),
+      tag: const StatusTag.ok('Prête'),
+      detail: when,
+      action: PillButton(
+        'Commencer',
+        onPressed: busy ? null : () => _start(e, null),
+      ),
+    );
+  }
 
-    // Maquette : copie renvoyée en carte crème à liseré orange, les autres
-    // en carte grise ; la note dans une pastille de couleur.
-    return InfoCard(
-      color: reopen != null ? Maquette.orangeBg : Maquette.greyBg,
-      accent: reopen != null ? Maquette.orange : null,
-      iconColor: reopen != null ? const Color(0xFFB85200) : Maquette.blue,
-      icon: reopen != null
-          ? Icons.replay
-          : finished
-          ? Icons.task_alt
-          : e.isClosed(now) && !resumed
-          ? Icons.lock_outline
-          : it.downloaded
-          ? Icons.timer_outlined
-          : Icons.cloud_download,
-      leading: reopen == null && finished && note != null
-          ? CircleAvatar(
-              radius: 21,
-              backgroundColor: noteBackground(note),
-              foregroundColor: Colors.black87,
-              child: FittedBox(
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: Text(
-                    formatNote(note),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
+  /// Copie rendue : note, partie déjà corrigée, photos ou corrigé.
+  ({Widget leading, StatusTag tag, String detail, Widget? action}) _finished(
+    _Item it,
+    DateTime now,
+  ) {
+    final e = it.info;
+    final local = it.local;
+    final note = it.server?.note20 ?? local?.note20;
+    final auto = it.server?.autoScore ?? local?.autoScore;
+    final autoTotal = it.server?.autoTotal ?? local?.autoTotal;
+    final sent = it.server != null || local?.status == AttemptStatus.envoyee;
+    final photosMissing =
+        e.hasPaper && local != null && local.paperPages == null;
+    final result = note != null
+        ? 'note ${note2(note)} / 20'
+        : e.hasPaper && auto != null
+        ? 'partie automatique : ${formatPoints(auto)} / '
+              '${formatPoints(autoTotal ?? 0)}'
+        : sent
+        ? 'copie envoyée, note à venir'
+        : 'copie en attente d\'envoi';
+    return (
+      leading: note != null
+          ? NoteBadge(note)
+          : photosMissing
+          ? const IconTile.warning(Icons.photo_camera_outlined)
+          : const IconTile(Icons.task_alt),
+      tag: photosMissing
+          ? const StatusTag.todo('Photos manquantes')
+          : note != null
+          ? const StatusTag.ok('Corrigée')
+          : e.hasPaper && auto != null
+          ? const StatusTag.todo('En correction')
+          : const StatusTag.neutral('Rendue'),
+      detail: result,
+      action: photosMissing
+          ? PillButton('Photographier', onPressed: () => _photograph(e, local))
+          : it.server != null &&
+                e.isClosed(now) &&
+                (local == null || local.status == AttemptStatus.envoyee)
+          ? PillButton(
+              'Corrigé',
+              tonal: true,
+              onPressed: () => context.push('/eleve/corrige/${it.server!.id}'),
             )
           : null,
-      title: e.title,
-      subtitle: '${e.durationMinutes} min · $status',
-      action: action,
     );
+  }
+
+  Future<void> _photograph(EvaluationInfo e, LocalAttempt attempt) async {
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => PaperCapturePage(
+          repo: widget.repo,
+          attempt: attempt,
+          title: e.title,
+          studentName: widget.studentName,
+        ),
+      ),
+    );
+    widget.sync.syncNow();
+    reload();
   }
 }
