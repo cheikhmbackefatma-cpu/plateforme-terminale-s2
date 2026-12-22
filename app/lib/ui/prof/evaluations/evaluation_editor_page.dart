@@ -49,6 +49,10 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
   /// Durée tapée sur ordinateur (le téléphone garde le curseur).
   final _durationText = TextEditingController(text: '60');
   bool _durationOk = true;
+
+  /// Ordinateur : recherche d'exercice et chapitres ouverts ou fermés à la main.
+  String _search = '';
+  final _chapterOpen = <int, bool>{};
   DateTime _opens = DateTime.now().add(const Duration(days: 1));
   DateTime _closes = DateTime.now().add(const Duration(days: 2));
   bool _shuffle = true;
@@ -388,13 +392,15 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
     }),
   );
 
+  static const _ruleItems = [
+    DropdownMenuItem(value: 'soumettre', child: Text('Rendre la copie')),
+    DropdownMenuItem(value: 'suspendre', child: Text('Suspendre l\'épreuve')),
+    DropdownMenuItem(value: 'signaler', child: Text('Signaler seulement')),
+  ];
+
   Widget _ruleMenu() => DropdownButton<String>(
     value: _rule,
-    items: const [
-      DropdownMenuItem(value: 'soumettre', child: Text('Rendre la copie')),
-      DropdownMenuItem(value: 'suspendre', child: Text('Suspendre l\'épreuve')),
-      DropdownMenuItem(value: 'signaler', child: Text('Signaler seulement')),
-    ],
+    items: _ruleItems,
     onChanged: (v) => setState(() => _rule = v ?? _rule),
   );
 
@@ -425,7 +431,17 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
     ],
   );
 
-  List<Widget> _exerciseList({bool desktop = false}) => [
+  void _toggle(ExerciseSummary e, bool on) => setState(() {
+    if (!on) {
+      _selected.remove(e.id);
+      return;
+    }
+    _selected.add(e.id);
+    // Un exercice PDF se rédige sur papier.
+    if (e.isPdfOnly) _paper = true;
+  });
+
+  List<Widget> _exerciseList() => [
     if (_choices.isEmpty)
       const Padding(
         padding: EdgeInsets.all(16),
@@ -445,30 +461,18 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                 secondary: e.isPdfOnly
                     ? const Icon(Icons.picture_as_pdf)
                     : null,
-                title: desktop
-                    ? MathTitle(e.title, style: const TextStyle(fontSize: 15.5))
-                    : Text(e.title),
+                title: Text(e.title),
                 subtitle: Text(
                   [
                     if (e.isPdfOnly)
-                      'PDF · ${desktop ? compte(e.pageCount, 'page') : '${e.pageCount} page(s)'} · réponse sur papier'
+                      'PDF · ${e.pageCount} page(s) · réponse sur papier'
                     else
-                      desktop
-                          ? compte(e.questionCount, 'question')
-                          : '${e.questionCount} question(s)',
+                      '${e.questionCount} question(s)',
                     if (e.practice) 'aussi en entraînement libre',
                     if (e.archived) 'archivé',
                   ].join(' · '),
                 ),
-                onChanged: (v) => setState(() {
-                  if (v != true) {
-                    _selected.remove(e.id);
-                    return;
-                  }
-                  _selected.add(e.id);
-                  // Un exercice PDF se rédige sur papier.
-                  if (e.isPdfOnly) _paper = true;
-                }),
+                onChanged: (v) => _toggle(e, v == true),
               ),
           ],
         ),
@@ -476,81 +480,116 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
 
   static const _choixDuree = [30, 60, 120, 240];
 
-  /// Ordinateur : réglages regroupés à gauche, exercices à droite.
-  Widget _desktop(BuildContext context) {
-    const gap = SizedBox(height: 16);
-    const panelGap = SizedBox(height: 18);
-    Widget date(String label, IconData icon, DateTime value, bool opening) =>
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(label, style: const TextStyle(color: Maquette.grey)),
-              const SizedBox(height: 6),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 46),
-                  alignment: Alignment.centerLeft,
-                  side: desktopLine,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+  /// Ordinateur : le sujet et ses réglages, avec un résumé toujours visible.
+  Widget _desktop(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(desktopMargin, 24, 20, 32),
+          children: [
+            if (_published)
+              NoticeBox(
+                accent: Maquette.orange,
+                margin: const EdgeInsets.only(bottom: 18),
+                child: Text('${_notice.$1}. ${_notice.$2}'),
+              ),
+            _infoPanel(),
+            const SizedBox(height: 18),
+            _exercisePanel(),
+            const SizedBox(height: 18),
+            _rulesPanel(context),
+          ],
+        ),
+      ),
+      SizedBox(
+        width: 320,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(0, 24, desktopMargin, 32),
+          children: [_summary()],
+        ),
+      ),
+    ],
+  );
+
+  static String _jour(DateTime d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year} à '
+        '${two(d.hour)}h${two(d.minute)}';
+  }
+
+  Widget _dateField(String label, DateTime value, ValueChanged<DateTime> set) =>
+      Labeled(
+        label,
+        child: InkWell(
+          borderRadius: desktopRadius,
+          onTap: () async {
+            final d = await _pickDateTime(value);
+            if (d != null) setState(() => set(d));
+          },
+          child: InputDecorator(
+            decoration: const InputDecoration(
+              suffixIcon: Icon(Icons.calendar_today, size: 18),
+              suffixIconConstraints: BoxConstraints(minWidth: 40),
+            ),
+            child: Text(_jour(value)),
+          ),
+        ),
+      );
+
+  Widget _infoPanel() {
+    const gap = SizedBox(height: 18);
+    const space = SizedBox(width: 16);
+    return DesktopPanel(
+      children: [
+        const PanelTitle('Informations générales'),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 3,
+              child: Labeled(
+                'Titre',
+                child: TextField(
+                  controller: _title,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: 'Exemple : Devoir n°3 – Suites',
                   ),
                 ),
-                icon: Icon(icon, size: 20),
-                label: Text(formatDate(value)),
-                onPressed: () async {
-                  final d = await _pickDateTime(value);
-                  if (d == null) return;
-                  setState(() => opening ? _opens = d : _closes = d);
-                },
               ),
-            ],
-          ),
-        );
-    return ListView(
-      padding: const EdgeInsets.all(desktopMargin),
-      children: [
-        if (_published)
-          NoticeBox(
-            accent: Maquette.orange,
-            margin: const EdgeInsets.only(bottom: 18),
-            child: Text('${_notice.$1}. ${_notice.$2}'),
-          ),
-        TwoColumns(
-          left: [
-            DesktopPanel(
-              children: [
-                const _PanelTitle('Informations'),
-                TextField(
-                  controller: _title,
-                  decoration: const InputDecoration(labelText: 'Titre'),
-                ),
-                gap,
-                DropdownButtonFormField<String>(
+            ),
+            space,
+            Expanded(
+              flex: 2,
+              child: Labeled(
+                'Classe',
+                child: DropdownButtonFormField<String>(
                   initialValue: _classId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Classe'),
                   items: [
                     for (final c in _classList)
                       DropdownMenuItem(value: c.id, child: Text(c.name)),
                   ],
                   onChanged: (v) => setState(() => _classId = v),
                 ),
-                gap,
-                Align(alignment: Alignment.centerLeft, child: _kindPicker()),
-              ],
+              ),
             ),
-            panelGap,
-            DesktopPanel(
-              children: [
-                const _PanelTitle('Durée et horaires'),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+          ],
+        ),
+        gap,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Labeled('Type', child: _kindPicker())),
+            space,
+            Expanded(
+              child: Labeled(
+                'Durée',
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 130,
+                    Expanded(
                       child: TextField(
                         key: const Key('duree'),
                         controller: _durationText,
@@ -559,8 +598,7 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                           FilteringTextInputFormatter.digitsOnly,
                         ],
                         decoration: InputDecoration(
-                          labelText: 'Durée',
-                          suffixText: 'min',
+                          suffixText: 'minutes',
                           errorText: _durationOk ? null : '10 à 300',
                         ),
                         onChanged: (v) => setState(() {
@@ -570,78 +608,400 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                         }),
                       ),
                     ),
-                    for (final m in _choixDuree)
-                      ChoiceChip(
-                        label: Text(m < 60 ? '$m min' : '${m ~/ 60} h'),
-                        showCheckmark: false,
-                        selected: _durationOk && _duration == m,
-                        onSelected: (_) => setState(() => _setDuration(m)),
-                      ),
-                  ],
-                ),
-                gap,
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    date('Ouverture', Icons.event, _opens, true),
-                    const SizedBox(width: 14),
-                    date('Fermeture', Icons.event_busy, _closes, false),
-                  ],
-                ),
-              ],
-            ),
-            panelGap,
-            DesktopPanel(
-              children: [
-                const _PanelTitle('Déroulement'),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Mélanger les questions et les réponses'),
-                  subtitle: const Text('Chaque élève a un ordre différent.'),
-                  value: _shuffle,
-                  onChanged: (v) => setState(() => _shuffle = v),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Si l\'élève réactive internet ou quitte l\'app',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                    const SizedBox(width: 8),
+                    PopupMenuButton<int>(
+                      tooltip: 'Durées courantes',
+                      icon: const Icon(Icons.schedule),
+                      onSelected: (m) => setState(() => _setDuration(m)),
+                      itemBuilder: (_) => [
+                        for (final m in _choixDuree)
+                          PopupMenuItem(value: m, child: Text(dureeEpreuve(m))),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    _ruleMenu(),
                   ],
                 ),
-                const Divider(height: 32, color: Color(0xFFE6EAF3)),
-                _codeRow(),
-              ],
-            ),
-          ],
-          right: [
-            DesktopPanel(
-              children: [
-                _PanelTitle(
-                  'Exercices',
-                  trailing: compte(_selected.length, 'choisi'),
-                ),
-                Theme(
-                  data: Theme.of(context)
-                      .copyWith(dividerColor: const Color(0xFFE6EAF3)),
-                  child: Column(children: _exerciseList(desktop: true)),
-                ),
-              ],
-            ),
-            panelGap,
-            DesktopPanel(
-              children: [
-                const _PanelTitle('Copie papier'),
-                _paperSection(context),
-              ],
+              ),
             ),
           ],
         ),
+        gap,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _dateField('Ouverture', _opens, (d) => _opens = d)),
+            space,
+            Expanded(
+              child: _dateField('Fermeture', _closes, (d) => _closes = d),
+            ),
+          ],
+        ),
+        gap,
+        Labeled(
+          'Clé d\'accès',
+          child: TextField(
+            controller: _code,
+            textCapitalization: TextCapitalization.characters,
+            style: const TextStyle(
+              letterSpacing: 2,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: InputDecoration(
+              helperText: 'À donner aux élèves au début de l\'épreuve.',
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Copier',
+                    icon: const Icon(Icons.copy, size: 19),
+                    onPressed: () => Clipboard.setData(
+                      ClipboardData(text: normalizeAccessCode(_code.text)),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Nouvelle clé',
+                    icon: const Icon(Icons.refresh, size: 20),
+                    onPressed: () =>
+                        setState(() => _code.text = generateAccessCode()),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _exercisePanel() {
+    final q = _search.trim().toLowerCase();
+    final shown = _choices
+        .where((e) => q.isEmpty || e.title.toLowerCase().contains(q))
+        .toList();
+    const line = Divider(height: 1, color: Color(0xFFE6EAF3));
+    return Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        side: desktopLine,
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Exercices du sujet',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                SearchBox(
+                  hint: 'Rechercher un exercice',
+                  onChanged: (v) => setState(() => _search = v),
+                ),
+              ],
+            ),
+          ),
+          if (shown.isEmpty) ...[
+            line,
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _choices.isEmpty
+                    ? 'Publiez d\'abord des exercices dans la banque.'
+                    : 'Aucun exercice ne correspond.',
+                style: const TextStyle(color: Maquette.grey),
+              ),
+            ),
+          ],
+          for (final c in _chapters)
+            if (shown.where((e) => e.chapterId == c.id).toList() case final list
+                when list.isNotEmpty) ...[
+              line,
+              _chapterHeader(c, list, open: q.isNotEmpty || _isOpen(c.id)),
+              if (q.isNotEmpty || _isOpen(c.id))
+                for (final e in list) ...[line, _exerciseRow(e)],
+            ],
+        ],
+      ),
+    );
+  }
+
+  /// Au départ, seuls les chapitres déjà utilisés sont ouverts.
+  bool _isOpen(int chapterId) =>
+      _chapterOpen[chapterId] ??
+      _choices.any((e) => e.chapterId == chapterId && _selected.contains(e.id));
+
+  Widget _chapterHeader(
+    Chapter c,
+    List<ExerciseSummary> list, {
+    required bool open,
+  }) {
+    final n = list.where((e) => _selected.contains(e.id)).length;
+    return Material(
+      color: Maquette.greyBg,
+      child: InkWell(
+        onTap: () => setState(() => _chapterOpen[c.id] = !_isOpen(c.id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 11, 20, 11),
+          child: Row(
+            children: [
+              Icon(
+                open ? Icons.expand_more : Icons.chevron_right,
+                size: 20,
+                color: Maquette.grey,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  c.title,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (n > 0) ...[
+                StatusTag.neutral(compte(n, 'choisi')),
+                const SizedBox(width: 12),
+              ],
+              Text(
+                compte(list.length, 'exercice'),
+                style: const TextStyle(fontSize: 13, color: Maquette.grey),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _exerciseRow(ExerciseSummary e) {
+    final on = _selected.contains(e.id);
+    return Material(
+      color: on ? const Color(0xFFF6F8FE) : Colors.white,
+      child: InkWell(
+        onTap: () => _toggle(e, !on),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 20, 4),
+          child: Row(
+            children: [
+              Checkbox(value: on, onChanged: (v) => _toggle(e, v == true)),
+              const SizedBox(width: 4),
+              Expanded(
+                child: MathTitle(
+                  e.title,
+                  style: const TextStyle(fontSize: 14.5),
+                ),
+              ),
+              if (e.archived) ...[
+                const SizedBox(width: 12),
+                const StatusTag.neutral('Archivé'),
+              ],
+              if (e.practice) ...[
+                const SizedBox(width: 12),
+                const Tooltip(
+                  message:
+                      'Cet exercice est aussi en entraînement libre : les '
+                      'élèves peuvent le voir avant l\'épreuve.',
+                  child: StatusTag.todo('Déjà visible des élèves'),
+                ),
+              ],
+              const SizedBox(width: 16),
+              SizedBox(
+                width: 92,
+                child: Text(
+                  e.isPdfOnly
+                      ? 'PDF, ${compte(e.pageCount, 'page')}'
+                      : compte(e.questionCount, 'question'),
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 13, color: Maquette.grey),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rulesPanel(BuildContext context) {
+    const line = Divider(height: 1, color: Color(0xFFE6EAF3));
+    return DesktopPanel(
+      children: [
+        const PanelTitle('Déroulement'),
+        SettingRow(
+          title: 'Mélanger les questions et les réponses',
+          help: 'Chaque élève a un ordre différent.',
+          control: Switch(
+            value: _shuffle,
+            onChanged: (v) => setState(() => _shuffle = v),
+          ),
+        ),
+        line,
+        SettingRow(
+          title: 'Si l\'élève réactive internet ou quitte l\'application',
+          help: 'L\'incident est toujours signalé dans sa copie.',
+          control: SizedBox(
+            width: 210,
+            child: DropdownButtonFormField<String>(
+              initialValue: _rule,
+              isExpanded: true,
+              items: _ruleItems,
+              onChanged: (v) => setState(() => _rule = v ?? _rule),
+            ),
+          ),
+        ),
+        line,
+        SettingRow(
+          title: 'Partie rédigée sur papier',
+          help:
+              'Après l\'épreuve, l\'élève photographie sa copie. Vous la '
+              'corrigez avec une grille.',
+          control: Switch(
+            value: _paper,
+            onChanged: (v) => setState(() => _paper = v),
+          ),
+        ),
+        if (_paper) ...[const SizedBox(height: 6), _rubricTable()],
+      ],
+    );
+  }
+
+  Widget _rubricTable() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_rubric.isNotEmpty)
+        DesktopTable(
+          columns: const [('Critère de la grille', 6), ('Points', 2)],
+          rows: [
+            for (final c in _rubric)
+              (
+                onTap: () => _editCriterion(c),
+                cells: [Text(c.label), Text(formatPoints(c.points))],
+              ),
+          ],
+          actions: [
+            for (final c in _rubric)
+              IconButton(
+                tooltip: 'Retirer',
+                icon: const Icon(Icons.close, size: 20),
+                onPressed: () => setState(() => _rubric.remove(c)),
+              ),
+          ],
+        ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          ToolbarButton(
+            icon: Icons.add,
+            label: 'Ajouter un critère',
+            onPressed: _editCriterion,
+          ),
+          const Spacer(),
+          Text(
+            'Total : ${formatPoints(_paperTotal)} '
+            '${_paperTotal >= 2 ? 'points' : 'point'}',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _summary() {
+    final chosen = _choices.where((e) => _selected.contains(e.id)).toList();
+    final questions = chosen.fold(0, (n, e) => n + e.questionCount);
+    final practice = chosen.where((e) => e.practice).length;
+    final problem =
+        _problem() ??
+        (_selected.isEmpty ? 'Choisissez au moins un exercice.' : null);
+    final classe = _classList.where((c) => c.id == _classId).firstOrNull?.name;
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: Maquette.grey)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+    return DesktopPanel(
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Résumé',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+            ),
+            _withdrawn
+                ? const StatusTag.off('Retirée')
+                : _published
+                ? const StatusTag.ok('Publiée')
+                : const StatusTag.neutral('Brouillon'),
+          ],
+        ),
+        const SizedBox(height: 10),
+        row('Classe', classe ?? '—'),
+        row('Exercices', '${chosen.length}'),
+        row('Questions', '$questions'),
+        if (_paper) row('Partie papier', '${formatPoints(_paperTotal)} pts'),
+        row('Durée', _durationOk ? dureeEpreuve(_duration) : '—'),
+        row('Ouverture', _jour(_opens)),
+        row('Fermeture', _jour(_closes)),
+        const SizedBox(height: 12),
+        NoticeBox(
+          color: problem == null ? Maquette.greenBg : Maquette.orangeBg,
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                problem == null ? Icons.check_circle : Icons.info_outline,
+                size: 19,
+                color: problem == null
+                    ? const Color(0xFF2E7D32)
+                    : const Color(0xFFB85200),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  problem ??
+                      (_withdrawn
+                          ? 'Prête à remettre en publication.'
+                          : _published
+                          ? 'Prête à republier.'
+                          : 'Prête à publier.'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (practice > 0) ...[
+          const SizedBox(height: 10),
+          Text(
+            practice == 1
+                ? '1 exercice choisi est déjà visible des élèves en '
+                      'entraînement libre.'
+                : '$practice exercices choisis sont déjà visibles des élèves '
+                      'en entraînement libre.',
+            style: const TextStyle(fontSize: 13, color: Color(0xFFB85200)),
+          ),
+        ],
       ],
     );
   }
@@ -660,28 +1020,14 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
       appBar: AppBar(
         title: Text(_id == null ? 'Nouvelle évaluation' : 'Évaluation'),
         actions: [
-          if (desktop && !_loading) ...[
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 42),
-                shape: const StadiumBorder(),
-                side: desktopLine,
-              ),
-              onPressed: _busy ? null : () => _save(publish: false),
-              child: const Text('Enregistrer'),
+          if (desktop && !_loading)
+            EditorActions(
+              busy: _busy,
+              saveLabel: 'Enregistrer',
+              publishLabel: _publishLabel,
+              onSave: () => _save(publish: false),
+              onPublish: () => _save(publish: true),
             ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: _withdrawn ? 230 : 130,
-              height: 42,
-              child: BusyButton(
-                busy: _busy,
-                label: _publishLabel,
-                onPressed: () => _save(publish: true),
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
         ],
       ),
       body: _loading
@@ -823,28 +1169,4 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
             ),
     );
   }
-}
-
-class _PanelTitle extends StatelessWidget {
-  const _PanelTitle(this.title, {this.trailing});
-
-  final String title;
-  final String? trailing;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-          ),
-        ),
-        if (trailing != null)
-          Text(trailing!, style: const TextStyle(color: Maquette.grey)),
-      ],
-    ),
-  );
 }

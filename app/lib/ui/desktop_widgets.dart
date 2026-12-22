@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'desktop.dart';
+import 'suivi/note_style.dart';
 import 'widgets/maquette.dart';
 
 /// Outils communs aux pages de gestion sur ordinateur : même hauteur, mêmes
 /// bords, même texte pour la recherche, les filtres et les boutons.
 const _height = 42.0;
-const _radius = BorderRadius.all(Radius.circular(10));
 const _text = TextStyle(fontSize: 14.5, color: Color(0xFF2B3345));
 
 /// « 1 question », « 10 questions ».
@@ -53,7 +53,7 @@ class SearchBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     OutlineInputBorder border(BorderSide side) =>
-        OutlineInputBorder(borderRadius: _radius, borderSide: side);
+        OutlineInputBorder(borderRadius: desktopRadius, borderSide: side);
     return SizedBox(
       width: 280,
       height: _height,
@@ -101,7 +101,7 @@ class FilterMenu<T> extends StatelessWidget {
     padding: const EdgeInsets.only(left: 12, right: 6),
     decoration: const BoxDecoration(
       color: Colors.white,
-      borderRadius: _radius,
+      borderRadius: desktopRadius,
       border: Border.fromBorderSide(desktopLine),
     ),
     child: Row(
@@ -114,7 +114,7 @@ class FilterMenu<T> extends StatelessWidget {
               value: value,
               isExpanded: true,
               isDense: true,
-              borderRadius: _radius,
+              borderRadius: desktopRadius,
               icon: const Icon(Icons.expand_more, color: Maquette.grey),
               style: DefaultTextStyle.of(context).style.merge(_text),
               items: [
@@ -157,7 +157,7 @@ class FilterTabs<T> extends StatelessWidget {
           selected: v == value,
           child: Material(
             color: v == value ? maquetteTint : Colors.transparent,
-            borderRadius: _radius,
+            borderRadius: desktopRadius,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => onChanged(v),
@@ -204,7 +204,7 @@ class ToolbarButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
@@ -214,7 +214,7 @@ class ToolbarButton extends StatelessWidget {
       backgroundColor: Colors.white,
       foregroundColor: maquetteTintText,
       side: desktopLine,
-      shape: const RoundedRectangleBorder(borderRadius: _radius),
+      shape: const RoundedRectangleBorder(borderRadius: desktopRadius),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     ),
     icon: Icon(icon, size: 18, color: Maquette.blue),
@@ -274,5 +274,176 @@ class RowBadge extends StatelessWidget {
               color: maquetteTintText,
             ),
           ),
+  );
+}
+
+/// Titre d'un [DesktopPanel], avec un texte discret à droite.
+class PanelTitle extends StatelessWidget {
+  const PanelTitle(this.title, {super.key, this.trailing});
+
+  final String title;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(width: 12),
+        if (trailing != null)
+          Expanded(
+            child: Text(
+              trailing!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: const TextStyle(color: Maquette.grey),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Note sur 20 dans sa couleur (moins de 10, 10 à 14, plus de 14).
+class NotePill extends StatelessWidget {
+  const NotePill(this.note, {super.key});
+
+  final double note;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Container(
+      width: 62,
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: noteBackground(note),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        note2(note),
+        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+      ),
+    ),
+  );
+}
+
+/// Boutons d'un éditeur dans la barre de titre.
+class EditorActions extends StatelessWidget {
+  const EditorActions({
+    super.key,
+    required this.busy,
+    this.saveLabel,
+    required this.publishLabel,
+    this.onSave,
+    required this.onPublish,
+  });
+
+  final bool busy;
+  final String? saveLabel;
+  final String publishLabel;
+  final VoidCallback? onSave;
+  final VoidCallback? onPublish;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (saveLabel != null) ...[
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+          onPressed: busy ? null : onSave,
+          child: Text(saveLabel!),
+        ),
+        const SizedBox(width: 12),
+      ],
+      FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size(110, 42)),
+        onPressed: busy ? null : onPublish,
+        child: busy
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(publishLabel),
+      ),
+      const SizedBox(width: 8),
+    ],
+  );
+}
+
+/// Champ de formulaire avec son nom au-dessus, toujours lisible.
+class Labeled extends StatelessWidget {
+  const Labeled(this.label, {super.key, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF3D4660),
+        ),
+      ),
+      const SizedBox(height: 6),
+      child,
+    ],
+  );
+}
+
+/// Réglage sur une ligne : explication à gauche, commande à droite.
+class SettingRow extends StatelessWidget {
+  const SettingRow({
+    super.key,
+    required this.title,
+    required this.help,
+    required this.control,
+  });
+
+  final String title;
+  final String help;
+  final Widget control;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                help,
+                style: const TextStyle(fontSize: 13, color: Maquette.grey),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 20),
+        control,
+      ],
+    ),
   );
 }

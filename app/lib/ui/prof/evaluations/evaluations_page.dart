@@ -133,11 +133,7 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
             !e.published
                 ? const StatusTag.todo('Brouillon')
                 : e.withdrawn
-                ? const StatusTag(
-                    'Retirée',
-                    bg: Color(0xFFE4E6EB),
-                    fg: Color(0xFF4A4F5C),
-                  )
+                ? const StatusTag.off('Retirée')
                 : e.isClosed(now)
                 ? const StatusTag.neutral('Fermée')
                 : e.isOpen(now)

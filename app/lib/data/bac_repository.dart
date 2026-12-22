@@ -182,18 +182,4 @@ class BacRepository {
       await _client.storage.from(bucket).remove(paths);
     } catch (_) {}
   }
-
-  /// Prévient tous les élèves. Renvoie false si la notification n'est pas
-  /// partie (fonction serveur pas à jour, réseau…).
-  Future<bool> notifyStudents(String id, {bool correction = false}) async {
-    try {
-      final res = await _client.functions.invoke(
-        'notify-class',
-        body: {'bac_paper_id': id, 'correction': correction},
-      );
-      return res.status == 200;
-    } catch (_) {
-      return false;
-    }
-  }
 }

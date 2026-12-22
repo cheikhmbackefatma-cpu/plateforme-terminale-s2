@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/exercise_repository.dart';
 import '../../../domain/exercise.dart';
+import '../../desktop.dart';
+import '../../desktop_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/maquette.dart';
 import '../../widgets/math_text.dart';
 import '../../widgets/stored_image.dart';
 
@@ -15,12 +18,16 @@ class LatexField extends StatefulWidget {
     required this.initial,
     required this.onChanged,
     this.minLines = 1,
+    this.help = true,
   });
 
   final String label;
   final String initial;
   final ValueChanged<String> onChanged;
   final int minLines;
+
+  /// Rappel de l'écriture des formules sous le champ.
+  final bool help;
 
   @override
   State<LatexField> createState() => _LatexFieldState();
@@ -37,27 +44,40 @@ class _LatexFieldState extends State<LatexField> {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = isDesktop(context);
+    final field = TextField(
+      controller: _ctrl,
+      minLines: widget.minLines,
+      maxLines: null,
+      decoration: InputDecoration(
+        labelText: desktop ? null : widget.label,
+        helperText: widget.help
+            ? r'Formules entre $...$, par exemple $\frac{1}{x}$'
+            : null,
+      ),
+      onChanged: (v) {
+        widget.onChanged(v);
+        setState(() {});
+      },
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _ctrl,
-          minLines: widget.minLines,
-          maxLines: null,
-          decoration: InputDecoration(
-            labelText: widget.label,
-            helperText: r'Formules entre $...$, par exemple $\frac{1}{x}$',
-          ),
-          onChanged: (v) {
-            widget.onChanged(v);
-            setState(() {});
-          },
-        ),
+        if (desktop) Labeled(widget.label, child: field) else field,
         if (_ctrl.text.contains(r'$'))
           Container(
             margin: const EdgeInsets.only(top: 6),
             padding: const EdgeInsets.all(8),
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            decoration: desktop
+                ? BoxDecoration(
+                    color: Maquette.blueTint,
+                    borderRadius: BorderRadius.circular(8),
+                  )
+                : BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                  ),
             child: MathText(_ctrl.text),
           ),
       ],
@@ -135,85 +155,104 @@ class _QuestionEditorState extends State<QuestionEditor> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final problems = q.problems();
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final desktop = isDesktop(context);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Text(
-                  'Question ${widget.index + 1} · ${q.type.label}',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: 90,
-                  child: TextFormField(
-                    initialValue: _fmt(q.points),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Points',
-                      isDense: true,
-                    ),
-                    onChanged: (v) => _changed(
-                      () => q.points =
-                          double.tryParse(v.replaceAll(',', '.')) ?? 0,
-                    ),
-                  ),
-                ),
-                if (widget.onMoveUp != null)
-                  IconButton(
-                    tooltip: 'Monter',
-                    icon: const Icon(Icons.arrow_upward),
-                    onPressed: widget.onMoveUp,
-                  ),
-                IconButton(
-                  tooltip: 'Supprimer la question',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: widget.onDelete,
-                ),
-              ],
+            if (desktop) ...[
+              RowBadge(text: '${widget.index + 1}'),
+              const SizedBox(width: 12),
+            ],
+            Text(
+              desktop
+                  ? q.type.label
+                  : 'Question ${widget.index + 1} · ${q.type.label}',
+              style: Theme.of(context).textTheme.titleSmall,
             ),
-            const SizedBox(height: 8),
-            LatexField(
-              label: 'Énoncé de la question',
-              initial: q.prompt,
-              onChanged: (v) => _changed(() => q.prompt = v),
+            const Spacer(),
+            SizedBox(
+              width: 90,
+              child: TextFormField(
+                initialValue: _fmt(q.points),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Points',
+                  isDense: true,
+                ),
+                onChanged: (v) => _changed(
+                  () => q.points = double.tryParse(v.replaceAll(',', '.')) ?? 0,
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-            ..._answerEditor(context),
-            const SizedBox(height: 12),
-            LatexField(
-              label: 'Corrigé détaillé',
-              initial: q.explanation,
-              minLines: 2,
-              onChanged: (v) => _changed(() => q.explanation = v),
-            ),
-            const SizedBox(height: 8),
-            for (final p in problems)
-              Text('• $p', style: TextStyle(color: scheme.error)),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: q.verified,
-              tileColor: q.verified ? null : scheme.errorContainer,
-              title: const Text('J\'ai vérifié la bonne réponse'),
-              subtitle: const Text('Obligatoire avant publication'),
-              onChanged: problems.isEmpty
-                  ? (v) => _changed(() => q.verified = v ?? false)
-                  : null,
+            if (widget.onMoveUp != null)
+              IconButton(
+                tooltip: 'Monter',
+                icon: const Icon(Icons.arrow_upward),
+                onPressed: widget.onMoveUp,
+              ),
+            IconButton(
+              tooltip: 'Supprimer la question',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: widget.onDelete,
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        LatexField(
+          label: 'Énoncé de la question',
+          help: !desktop,
+          initial: q.prompt,
+          onChanged: (v) => _changed(() => q.prompt = v),
+        ),
+        const SizedBox(height: 12),
+        ..._answerEditor(context),
+        const SizedBox(height: 12),
+        LatexField(
+          label: 'Corrigé détaillé',
+          help: !desktop,
+          initial: q.explanation,
+          minLines: 2,
+          onChanged: (v) => _changed(() => q.explanation = v),
+        ),
+        const SizedBox(height: 8),
+        for (final p in problems)
+          Text('• $p', style: TextStyle(color: scheme.error)),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: q.verified,
+          tileColor: q.verified
+              ? null
+              : desktop
+              ? Maquette.orangeBg
+              : scheme.errorContainer,
+          title: const Text('J\'ai vérifié la bonne réponse'),
+          subtitle: const Text('Obligatoire avant publication'),
+          onChanged: problems.isEmpty
+              ? (v) => _changed(() => q.verified = v ?? false)
+              : null,
+        ),
+      ],
+    );
+    if (desktop) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: DesktopPanel(children: [content]),
+      );
+    }
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: Padding(padding: const EdgeInsets.all(12), child: content),
     );
   }
 
   List<Widget> _answerEditor(BuildContext context) {
+    // Sur ordinateur, le nom du champ est au-dessus : la case et la croix
+    // descendent à la hauteur du champ.
+    final top = isDesktop(context) && q.type == QuestionType.qcm ? 24.0 : 0.0;
     switch (q.type) {
       case QuestionType.qcm:
       case QuestionType.choixImage:
@@ -229,12 +268,15 @@ class _QuestionEditorState extends State<QuestionEditor> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Checkbox(
-                    value: q.answer.choices.contains(c.id),
-                    onChanged: (v) => _answerChanged(
-                      () => v == true
-                          ? q.answer.choices.add(c.id)
-                          : q.answer.choices.remove(c.id),
+                  Padding(
+                    padding: EdgeInsets.only(top: top),
+                    child: Checkbox(
+                      value: q.answer.choices.contains(c.id),
+                      onChanged: (v) => _answerChanged(
+                        () => v == true
+                            ? q.answer.choices.add(c.id)
+                            : q.answer.choices.remove(c.id),
+                      ),
                     ),
                   ),
                   Expanded(
@@ -262,17 +304,21 @@ class _QuestionEditorState extends State<QuestionEditor> {
                           )
                         : LatexField(
                             label: 'Proposition ${c.id.toUpperCase()}',
+                            help: !isDesktop(context),
                             initial: c.text,
                             onChanged: (v) => _changed(() => c.text = v),
                           ),
                   ),
-                  IconButton(
-                    tooltip: 'Retirer',
-                    icon: const Icon(Icons.close),
-                    onPressed: () => _answerChanged(() {
-                      q.choices.remove(c);
-                      q.answer.choices.remove(c.id);
-                    }),
+                  Padding(
+                    padding: EdgeInsets.only(top: top),
+                    child: IconButton(
+                      tooltip: 'Retirer',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => _answerChanged(() {
+                        q.choices.remove(c);
+                        q.answer.choices.remove(c.id);
+                      }),
+                    ),
                   ),
                 ],
               ),

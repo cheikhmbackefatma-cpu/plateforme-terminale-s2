@@ -16,31 +16,113 @@ const desktopWidth = 1600.0;
 /// Marge de chaque côté du contenu, alignée sur le titre de la page.
 const desktopMargin = 28.0;
 
+/// Arrondi des champs et des boutons sur ordinateur.
+const desktopRadius = BorderRadius.all(Radius.circular(8));
+
 const desktopLine = BorderSide(color: Color(0xFFD5DAEA));
 
 /// Sur ordinateur, le bleu est porté par le menu de gauche : la barre de titre
 /// devient blanche, avec un titre plus grand.
-ThemeData desktopTheme(ThemeData base) => base.copyWith(
-  appBarTheme: AppBarTheme(
-    backgroundColor: Colors.white,
-    foregroundColor: maquetteTintText,
-    surfaceTintColor: Colors.transparent,
-    scrolledUnderElevation: 0,
-    titleSpacing: desktopMargin,
-    actionsPadding: const EdgeInsets.only(right: desktopMargin - 8),
-    shape: const Border(bottom: desktopLine),
-    titleTextStyle: base.appBarTheme.titleTextStyle!.copyWith(
-      color: maquetteTintText,
-      fontSize: 24,
-      fontWeight: FontWeight.bold,
+ThemeData desktopTheme(ThemeData base) {
+  // Texte un peu plus petit et sans espace ajouté entre les lettres : les
+  // réglages de Material sont pensés pour un téléphone tenu à la main.
+  TextStyle t(TextStyle? s, double size, [FontWeight? w]) =>
+      s!.copyWith(fontSize: size, letterSpacing: 0, fontWeight: w);
+  final m = base.textTheme;
+  final text = m.copyWith(
+    titleLarge: t(m.titleLarge, 20, FontWeight.w600),
+    titleMedium: t(m.titleMedium, 16, FontWeight.w600),
+    titleSmall: t(m.titleSmall, 14.5, FontWeight.w600),
+    bodyLarge: t(m.bodyLarge, 15),
+    bodyMedium: t(m.bodyMedium, 14.5),
+    bodySmall: t(m.bodySmall, 13),
+    labelLarge: t(m.labelLarge, 14.5, FontWeight.w500),
+    labelMedium: t(m.labelMedium, 13),
+    labelSmall: t(m.labelSmall, 12),
+  );
+  const shape = RoundedRectangleBorder(borderRadius: desktopRadius);
+  const line = BorderSide(color: Color(0xFFC9D0E0));
+  OutlineInputBorder field(BorderSide side) =>
+      OutlineInputBorder(borderRadius: desktopRadius, borderSide: side);
+  return base.copyWith(
+    textTheme: text,
+    dividerColor: const Color(0xFFE6EAF3),
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.white,
+      foregroundColor: maquetteTintText,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      titleSpacing: desktopMargin,
+      actionsPadding: const EdgeInsets.only(right: desktopMargin - 8),
+      shape: const Border(bottom: desktopLine),
+      titleTextStyle: base.appBarTheme.titleTextStyle!.copyWith(
+        color: maquetteTintText,
+        fontSize: 22,
+        letterSpacing: 0,
+        fontWeight: FontWeight.bold,
+      ),
     ),
-  ),
-  tabBarTheme: const TabBarThemeData(
-    labelColor: Maquette.blue,
-    unselectedLabelColor: Maquette.grey,
-    indicatorColor: Maquette.blue,
-  ),
-);
+    tabBarTheme: const TabBarThemeData(
+      labelColor: Maquette.blue,
+      unselectedLabelColor: Maquette.grey,
+      indicatorColor: Maquette.blue,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      isDense: true,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      hintStyle: const TextStyle(color: Color(0xFF8A93A6)),
+      helperStyle: const TextStyle(fontSize: 12.5, color: Maquette.grey),
+      border: field(line),
+      enabledBorder: field(line),
+      focusedBorder: field(const BorderSide(color: Maquette.blue, width: 1.6)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: base.filledButtonTheme.style!.copyWith(
+        shape: const WidgetStatePropertyAll(shape),
+      ),
+    ),
+    outlinedButtonTheme: const OutlinedButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(0, 42)),
+        shape: WidgetStatePropertyAll(shape),
+        side: WidgetStatePropertyAll(line),
+        backgroundColor: WidgetStatePropertyAll(Colors.white),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      selectedIcon: const SizedBox.shrink(),
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: const WidgetStatePropertyAll(shape),
+        side: const WidgetStatePropertyAll(line),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? maquetteTint : Colors.white,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? maquetteTintText
+              : const Color(0xFF3D4660),
+        ),
+      ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      side: const BorderSide(color: Color(0xFF8A93A6), width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+    ),
+    chipTheme: const ChipThemeData(
+      backgroundColor: Colors.white,
+      side: line,
+      shape: shape,
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+  );
+}
 
 /// Boutons du bas d'un éditeur : toute la largeur sur téléphone, à droite et de
 /// taille normale sur ordinateur.
@@ -301,6 +383,10 @@ class StatusTag extends StatelessWidget {
     : bg = const Color(0xFFFCE3B6),
       fg = const Color(0xFF7A3D00);
 
+  const StatusTag.off(this.label, {super.key})
+    : bg = const Color(0xFFE4E6EB),
+      fg = const Color(0xFF4A4F5C);
+
   const StatusTag.neutral(this.label, {super.key})
     : bg = maquetteTint,
       fg = maquetteTintText;
@@ -312,6 +398,7 @@ class StatusTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
+    widthFactor: 1,
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -351,7 +438,6 @@ class HeaderButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 42),
         padding: const EdgeInsets.symmetric(horizontal: 18),
-        shape: const StadiumBorder(),
       ),
       icon: Icon(icon, size: 20),
       label: Text(label),
