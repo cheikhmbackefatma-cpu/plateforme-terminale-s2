@@ -4,6 +4,7 @@ import '../../core/identifiant.dart';
 import '../../data/class_repository.dart';
 import '../../data/models.dart';
 import '../../domain/connexion.dart';
+import '../desktop.dart';
 import 'connexion_eleve.dart';
 
 /// Tous les élèves inscrits, avec leur classe (le prof voit tout).
@@ -62,10 +63,14 @@ class _StudentsPageState extends State<StudentsPage> {
               .where((s) => s.fullName.toLowerCase().contains(_filter))
               .where((s) => correspond(s, _filtre, now))
               .toList();
+          final side = isDesktop(context) ? desktopMargin : 16.0;
           return Column(
+            crossAxisAlignment: isDesktop(context)
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(side, 16, side, 16),
                 child: TextField(
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.search),
@@ -75,7 +80,7 @@ class _StudentsPageState extends State<StudentsPage> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: side),
                 child: ResumeConnexion(
                   students: all,
                   now: now,
@@ -87,12 +92,13 @@ class _StudentsPageState extends State<StudentsPage> {
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: _reload,
-                  child: ListView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: rows.length,
-                    itemBuilder: (context, i) {
-                      final s = rows[i];
-                      return ListTile(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      // Ordinateur : deux ou trois élèves par rangée.
+                      final n = isDesktop(context)
+                          ? (box.maxWidth / 420).floor().clamp(1, 4)
+                          : 1;
+                      Widget tile(StudentRow s) => ListTile(
                         leading: AvatarConnexion(student: s, now: now),
                         title: Text(s.fullName),
                         subtitle: DetailsConnexion(
@@ -105,6 +111,26 @@ class _StudentsPageState extends State<StudentsPage> {
                             ?s.email,
                           ].join(' · '),
                         ),
+                      );
+                      return ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isDesktop(context) ? 12 : 0,
+                        ),
+                        itemCount: (rows.length / n).ceil(),
+                        itemBuilder: (context, i) => n == 1
+                            ? tile(rows[i])
+                            : Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (var j = i * n; j < (i + 1) * n; j++)
+                                    Expanded(
+                                      child: j < rows.length
+                                          ? tile(rows[j])
+                                          : const SizedBox.shrink(),
+                                    ),
+                                ],
+                              ),
                       );
                     },
                   ),

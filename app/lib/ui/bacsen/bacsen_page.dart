@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/bac_repository.dart';
 import '../../domain/bac_paper.dart';
+import '../desktop.dart';
 import '../widgets/maquette.dart';
 
 /// BacSen : épreuves du bac classées par année. L'élève les consulte ; le prof
@@ -37,6 +38,7 @@ class _BacsenPageState extends State<BacsenPage> {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = isDesktop(context);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,
@@ -52,6 +54,12 @@ class _BacsenPageState extends State<BacsenPage> {
             icon: const Icon(Icons.refresh),
             onPressed: _reload,
           ),
+          if (desktop && widget.isProf)
+            HeaderButton(
+              icon: Icons.add,
+              label: 'Publier une épreuve',
+              onPressed: () => _edit('/prof/bacsen/nouvelle'),
+            ),
         ],
       ),
       body: FutureBuilder<(List<BacPaper>, bool)>(
@@ -69,7 +77,8 @@ class _BacsenPageState extends State<BacsenPage> {
           final (papers, fromCache) = snap.data!;
           return MaquettePage(
             onRefresh: _reload,
-            children: _content(papers, fromCache),
+            wide: desktop,
+            children: _content(papers, fromCache, desktop),
           );
         },
       ),
@@ -96,12 +105,12 @@ class _BacsenPageState extends State<BacsenPage> {
     );
   }
 
-  List<Widget> _content(List<BacPaper> papers, bool fromCache) {
+  List<Widget> _content(List<BacPaper> papers, bool fromCache, bool desktop) {
     final groups = groupByYear(papers);
     final years = [for (final g in groups) g.year];
     final year = years.contains(_year) ? _year : null;
     return [
-      if (widget.isProf)
+      if (widget.isProf && !desktop)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: FilledButton.icon(
@@ -149,7 +158,13 @@ class _BacsenPageState extends State<BacsenPage> {
       for (final g in groups)
         if (year == null || year == g.year) ...[
           SectionTitle('Bac ${g.year}'),
-          for (final p in g.papers) _card(p),
+          if (desktop)
+            CardGrid(
+              minWidth: 380,
+              children: [for (final p in g.papers) _card(p)],
+            )
+          else
+            for (final p in g.papers) _card(p),
         ],
     ];
   }

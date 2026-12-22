@@ -7,6 +7,7 @@ import '../../domain/exercise.dart';
 import '../../services.dart';
 import '../eleve/evaluations/evaluations_section.dart' show formatDate;
 import '../suivi/note_style.dart';
+import '../desktop.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
 import '../widgets/marque.dart';
@@ -109,12 +110,16 @@ class _ProfHomePageState extends State<ProfHomePage> {
       future: _future,
       builder: (context, snap) {
         final d = snap.data;
+        final desktop = isDesktop(context);
         return Scaffold(
           appBar: AppBar(
             toolbarHeight: 64,
-            leading: const Center(child: LogoBacEnPoche(size: 48, onBlue: true)),
+            // Sur ordinateur, le logo et la déconnexion sont dans le menu.
+            leading: desktop
+                ? null
+                : const Center(child: LogoBacEnPoche(size: 48, onBlue: true)),
             leadingWidth: 64,
-            titleSpacing: 4,
+            titleSpacing: desktop ? null : 4,
             title: TwoLineTitle(
               'Espace prof',
               d == null
@@ -128,11 +133,12 @@ class _ProfHomePageState extends State<ProfHomePage> {
                 icon: const Icon(Icons.refresh),
                 onPressed: _reload,
               ),
-              IconButton(
-                tooltip: 'Se déconnecter',
-                icon: const Icon(Icons.logout),
-                onPressed: widget.services.session.auth.signOut,
-              ),
+              if (!desktop)
+                IconButton(
+                  tooltip: 'Se déconnecter',
+                  icon: const Icon(Icons.logout),
+                  onPressed: widget.services.session.auth.signOut,
+                ),
             ],
           ),
           body: snap.hasError
@@ -150,7 +156,11 @@ class _ProfHomePageState extends State<ProfHomePage> {
                 )
               : d == null
               ? const Center(child: CircularProgressIndicator())
-              : MaquettePage(onRefresh: _reload, children: _content(d)),
+              : MaquettePage(
+                  onRefresh: _reload,
+                  wide: desktop,
+                  children: _content(d, desktop),
+                ),
         );
       },
     );
@@ -158,8 +168,22 @@ class _ProfHomePageState extends State<ProfHomePage> {
 
   static String _count(int n, String word) => '$n $word${n > 1 ? 's' : ''}';
 
-  List<Widget> _content(_Data d) {
+  List<Widget> _content(_Data d, bool desktop) {
     final b = d.board;
+    final figures = [
+      FigureTile(label: 'Copies à corriger', value: '${b.toGradeCount}'),
+      FigureTile(
+        label: 'Élèves en ligne',
+        value: '${b.online}',
+        suffix: '/ ${b.studentCount}',
+      ),
+      FigureTile(label: 'Copies renvoyées', value: '${b.returned.length}'),
+      FigureTile(
+        label: 'Moyenne générale',
+        value: b.average == null ? '—' : note2(b.average!),
+        suffix: b.average == null ? '' : '/ 20',
+      ),
+    ];
     return [
       if (d.classes.isEmpty)
         InfoCard(
@@ -169,111 +193,117 @@ class _ProfHomePageState extends State<ProfHomePage> {
           subtitle: 'Vous pourrez ensuite y ajouter vos élèves.',
           onTap: _createClass,
         ),
-      EvenRow(
-        children: [
-          FigureTile(label: 'Copies à corriger', value: '${b.toGradeCount}'),
-          FigureTile(
-            label: 'Élèves en ligne',
-            value: '${b.online}',
-            suffix: '/ ${b.studentCount}',
-          ),
-        ],
-      ),
-      EvenRow(
-        children: [
-          FigureTile(label: 'Copies renvoyées', value: '${b.returned.length}'),
-          FigureTile(
-            label: 'Moyenne générale',
-            value: b.average == null ? '—' : note2(b.average!),
-            suffix: b.average == null ? '' : '/ 20',
-          ),
-        ],
-      ),
-      const SectionTitle('À faire'),
-      if (b.toGrade.isEmpty && b.returned.isEmpty)
-        const InfoCard(
-          icon: Icons.task_alt,
-          title: 'Rien en attente',
-          subtitle: 'Aucune copie à corriger pour le moment.',
+      if (desktop) ...[
+        EvenRow(children: figures),
+        TwoColumns(
+          left: [..._todo(b), ..._tracking(b)],
+          right: [..._connectivity(b), ..._exercises(d), ..._classes(d)],
         ),
-      for (final g in b.toGrade)
-        InfoCard(
-          icon: Icons.edit_document,
-          iconColor: const Color(0xFFB85200),
-          color: Maquette.orangeBg,
-          accent: Maquette.orange,
-          title: g.count == 1
-              ? '1 copie papier à corriger'
-              : '${g.count} copies papier à corriger',
-          subtitle: g.info.title,
-          action: PillButton(
-            'Corriger',
-            onPressed: () => _open('/prof/evaluations/${g.info.id}/copies'),
-          ),
-        ),
-      if (b.returned.isNotEmpty) _returned(b),
-      if (b.running.isNotEmpty) ...[
-        SectionTitle(
-          b.running.length > 1 ? 'Évaluations en cours' : 'Évaluation en cours',
-          links: [
-            (label: 'Tout voir', onTap: () => context.go('/prof/evaluations')),
-          ],
-        ),
-        for (final r in b.running) _running(r),
+      ] else ...[
+        EvenRow(children: figures.sublist(0, 2)),
+        EvenRow(children: figures.sublist(2)),
+        ..._todo(b),
+        ..._connectivity(b),
+        ..._tracking(b),
+        ..._exercises(d),
+        ..._classes(d),
       ],
-      const SectionTitle('Connectivité'),
-      InfoCard(
-        icon: b.online > 0 ? Icons.wifi : Icons.wifi_off,
-        iconColor: const Color(0xFF2E7D32),
-        color: Maquette.onlineBg,
-        title: '${_count(b.online, 'élève')} en ligne',
-        subtitle:
-            '${_count(b.today, 'venu')} aujourd\'hui · '
-            '${_count(b.never, 'jamais connecté')}',
-        onTap: () => _open('/prof/connectivite'),
-      ),
-      ..._tracking(b),
-      SectionTitle(
-        'Exercices',
-        links: [(label: 'Banque', onTap: () => context.go('/prof/exercices'))],
-      ),
-      EvenRow(
-        children: [
-          _BigButton(
-            icon: Icons.auto_awesome,
-            label: 'Créer un QCM avec une IA',
-            onTap: () => _open('/prof/exercices/import'),
-          ),
-          _BigButton(
-            icon: Icons.picture_as_pdf,
-            label: 'Déposer un exercice PDF',
-            onTap: () => _open('/prof/exercices/pdf'),
-          ),
-        ],
-      ),
-      if (d.drafts > 0)
-        InfoCard(
-          icon: Icons.pending_actions,
-          title: '${_count(d.drafts, 'brouillon')} à relire',
-          subtitle: 'À valider avant de les donner aux élèves',
-          onTap: () => context.go('/prof/exercices'),
-        ),
-      SectionTitle(
-        'Mes classes',
-        links: [
-          (label: '+ Classe', onTap: _createClass),
-          (label: 'Tous les élèves', onTap: () => _open('/prof/eleves')),
-        ],
-      ),
-      for (final c in d.classes)
-        InfoCard(
-          icon: Icons.groups,
-          title: c.name,
-          subtitle: '${_count(c.studentCount ?? 0, 'élève')} · ${c.schoolYear}',
-          onTap: () => _open('/prof/classe/${c.id}'),
-        ),
     ];
   }
+
+  List<Widget> _todo(ProfDashboard b) => [
+    const SectionTitle('À faire'),
+    if (b.toGrade.isEmpty && b.returned.isEmpty)
+      const InfoCard(
+        icon: Icons.task_alt,
+        title: 'Rien en attente',
+        subtitle: 'Aucune copie à corriger pour le moment.',
+      ),
+    for (final g in b.toGrade)
+      InfoCard(
+        icon: Icons.edit_document,
+        iconColor: const Color(0xFFB85200),
+        color: Maquette.orangeBg,
+        accent: Maquette.orange,
+        title: g.count == 1
+            ? '1 copie papier à corriger'
+            : '${g.count} copies papier à corriger',
+        subtitle: g.info.title,
+        action: PillButton(
+          'Corriger',
+          onPressed: () => _open('/prof/evaluations/${g.info.id}/copies'),
+        ),
+      ),
+    if (b.returned.isNotEmpty) _returned(b),
+    if (b.running.isNotEmpty) ...[
+      SectionTitle(
+        b.running.length > 1 ? 'Évaluations en cours' : 'Évaluation en cours',
+        links: [
+          (label: 'Tout voir', onTap: () => context.go('/prof/evaluations')),
+        ],
+      ),
+      for (final r in b.running) _running(r),
+    ],
+  ];
+
+  List<Widget> _connectivity(ProfDashboard b) => [
+    const SectionTitle('Connectivité'),
+    InfoCard(
+      icon: b.online > 0 ? Icons.wifi : Icons.wifi_off,
+      iconColor: const Color(0xFF2E7D32),
+      color: Maquette.onlineBg,
+      title: '${_count(b.online, 'élève')} en ligne',
+      subtitle:
+          '${_count(b.today, 'venu')} aujourd\'hui · '
+          '${_count(b.never, 'jamais connecté')}',
+      onTap: () => _open('/prof/connectivite'),
+    ),
+  ];
+
+  List<Widget> _exercises(_Data d) => [
+    SectionTitle(
+      'Exercices',
+      links: [(label: 'Banque', onTap: () => context.go('/prof/exercices'))],
+    ),
+    EvenRow(
+      children: [
+        _BigButton(
+          icon: Icons.auto_awesome,
+          label: 'Créer un QCM avec une IA',
+          onTap: () => _open('/prof/exercices/import'),
+        ),
+        _BigButton(
+          icon: Icons.picture_as_pdf,
+          label: 'Déposer un exercice PDF',
+          onTap: () => _open('/prof/exercices/pdf'),
+        ),
+      ],
+    ),
+    if (d.drafts > 0)
+      InfoCard(
+        icon: Icons.pending_actions,
+        title: '${_count(d.drafts, 'brouillon')} à relire',
+        subtitle: 'À valider avant de les donner aux élèves',
+        onTap: () => context.go('/prof/exercices'),
+      ),
+  ];
+
+  List<Widget> _classes(_Data d) => [
+    SectionTitle(
+      'Mes classes',
+      links: [
+        (label: '+ Classe', onTap: _createClass),
+        (label: 'Tous les élèves', onTap: () => _open('/prof/eleves')),
+      ],
+    ),
+    for (final c in d.classes)
+      InfoCard(
+        icon: Icons.groups,
+        title: c.name,
+        subtitle: '${_count(c.studentCount ?? 0, 'élève')} · ${c.schoolYear}',
+        onTap: () => _open('/prof/classe/${c.id}'),
+      ),
+  ];
 
   Widget _returned(ProfDashboard b) {
     final names = b.returned.map((r) => r.student).toSet().toList();

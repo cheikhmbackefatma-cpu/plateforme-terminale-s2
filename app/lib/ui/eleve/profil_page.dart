@@ -5,6 +5,7 @@ import '../../data/auth_repository.dart';
 import '../../data/models.dart';
 import '../../domain/tracking.dart';
 import '../../services.dart';
+import '../desktop.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
 import 'sign_out.dart';
@@ -99,9 +100,9 @@ class _ProfilPageState extends State<ProfilPage> {
       ),
       body: ListenableBuilder(
         listenable: s.sync,
-        builder: (context, _) => MaquettePage(
-          onRefresh: _load,
-          children: [
+        builder: (context, _) {
+          final desktop = isDesktop(context);
+          final header = [
             _header(me, s.sync.online),
             const SizedBox(height: 14),
             EvenRow(
@@ -123,6 +124,8 @@ class _ProfilPageState extends State<ProfilPage> {
                 ),
               ],
             ),
+          ];
+          final infos = [
             const SectionTitle('Mes informations'),
             _Rows([
               (
@@ -146,6 +149,8 @@ class _ProfilPageState extends State<ProfilPage> {
                 onTap: null,
               ),
             ]),
+          ];
+          final account = [
             const SectionTitle('Mon compte'),
             _Rows([
               (
@@ -182,8 +187,26 @@ class _ProfilPageState extends State<ProfilPage> {
               label: const Text('Se déconnecter'),
               onPressed: () => signOutEleve(context, s),
             ),
-          ],
-        ),
+          ];
+          return MaquettePage(
+            onRefresh: _load,
+            wide: desktop,
+            children: [
+              if (desktop)
+                TwoColumns(
+                  leftFlex: 1,
+                  rightFlex: 1,
+                  left: [...header, ...infos],
+                  right: account,
+                )
+              else ...[
+                ...header,
+                ...infos,
+                ...account,
+              ],
+            ],
+          );
+        },
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../../domain/exercise.dart';
 import '../../domain/tracking.dart';
 import '../../platform/lockdown.dart';
 import '../../services.dart';
+import '../desktop.dart';
 import '../suivi/progress_chart.dart';
 import '../widgets/maquette.dart';
 import '../widgets/marque.dart';
@@ -103,12 +104,22 @@ class _EleveHomePageState extends State<EleveHomePage> {
   Widget build(BuildContext context) {
     final s = widget.services;
     final profile = s.session.profile!;
+    final desktop = isDesktop(context);
+    final evaluations = EvaluationsSection(
+      key: _evals,
+      repo: s.evaluations,
+      sync: s.sync,
+      studentName: profile.fullName,
+    );
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,
-        leading: const Center(child: LogoBacEnPoche(size: 48, onBlue: true)),
+        // Sur ordinateur, le logo et la déconnexion sont dans le menu.
+        leading: desktop
+            ? null
+            : const Center(child: LogoBacEnPoche(size: 48, onBlue: true)),
         leadingWidth: 64,
-        titleSpacing: 4,
+        titleSpacing: desktop ? null : 4,
         title: TwoLineTitle(
           'Bonjour ${profile.fullName.split(' ').first}',
           [for (final c in _classes ?? const <SchoolClass>[]) c.name]
@@ -120,15 +131,17 @@ class _EleveHomePageState extends State<EleveHomePage> {
             icon: const Icon(Icons.refresh),
             onPressed: _reload,
           ),
-          IconButton(
-            tooltip: 'Se déconnecter',
-            icon: const Icon(Icons.logout),
-            onPressed: () => signOutEleve(context, s),
-          ),
+          if (!desktop)
+            IconButton(
+              tooltip: 'Se déconnecter',
+              icon: const Icon(Icons.logout),
+              onPressed: () => signOutEleve(context, s),
+            ),
         ],
       ),
       body: MaquettePage(
         onRefresh: _reload,
+        wide: desktop,
         children: [
           if (const Lockdown().mustInstallWebApp)
             const InfoCard(
@@ -137,54 +150,63 @@ class _EleveHomePageState extends State<EleveHomePage> {
               title: 'Installez $appName sur votre iPhone',
               subtitle: installInstructions,
             ),
-          SyncBanner(sync: s.sync),
-          EvaluationsSection(
-            key: _evals,
-            repo: s.evaluations,
-            sync: s.sync,
-            studentName: profile.fullName,
-          ),
-          Container(
-            margin: const EdgeInsets.only(top: 4),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFD5DAEA)),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.key, color: Maquette.blue),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      text: 'Pour commencer, il faut la ',
-                      children: [
-                        TextSpan(
-                          text: 'clé d\'accès',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        TextSpan(text: ' donnée par le professeur et le '),
-                        TextSpan(
-                          text: 'mode avion',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        TextSpan(text: '.'),
-                      ],
-                    ),
-                    style: TextStyle(color: Maquette.grey),
-                  ),
-                ),
+          if (desktop)
+            TwoColumns(
+              left: [evaluations, _keyNotice],
+              right: [
+                SyncBanner(sync: s.sync),
+                ..._progress(profile.id),
+                ..._practice(),
+                ..._myClasses(),
               ],
-            ),
-          ),
-          ..._progress(profile.id),
-          ..._practice(),
-          ..._myClasses(),
+            )
+          else ...[
+            SyncBanner(sync: s.sync),
+            evaluations,
+            _keyNotice,
+            ..._progress(profile.id),
+            ..._practice(),
+            ..._myClasses(),
+          ],
         ],
       ),
     );
   }
+
+  static final _keyNotice = Container(
+    margin: const EdgeInsets.only(top: 4),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      border: Border.all(color: const Color(0xFFD5DAEA)),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: const Row(
+      children: [
+        Icon(Icons.key, color: Maquette.blue),
+        SizedBox(width: 12),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              text: 'Pour commencer, il faut la ',
+              children: [
+                TextSpan(
+                  text: 'clé d\'accès',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                TextSpan(text: ' donnée par le professeur et le '),
+                TextSpan(
+                  text: 'mode avion',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                TextSpan(text: '.'),
+              ],
+            ),
+            style: TextStyle(color: Maquette.grey),
+          ),
+        ),
+      ],
+    ),
+  );
 
   List<Widget> _progress(String id) {
     final curve = _grid?.curve(id) ?? const [];

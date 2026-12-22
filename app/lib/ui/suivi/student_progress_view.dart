@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/tracking.dart';
+import '../desktop.dart';
 import '../eleve/evaluations/evaluations_section.dart' show formatDate;
 import 'note_style.dart';
 import 'progress_chart.dart';
@@ -26,43 +27,51 @@ class StudentProgressView extends StatelessWidget {
         .where((e) => grid.cell(student.id, e.id) != null)
         .length;
     final curve = grid.curve(student.id);
+    final summary = <Widget>[
+      Wrap(
+        spacing: 32,
+        runSpacing: 8,
+        children: [
+          _Figure(
+            label: 'Moyenne',
+            value: avg == null ? '—' : '${formatNote(avg)} / 20',
+          ),
+          _Figure(
+            label: 'Évaluations faites',
+            value: '$done / ${grid.evaluations.length}',
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Text('Évolution', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 8),
+      ProgressChart(
+        noteLabel: noteLabel,
+        points: [
+          for (final p in curve)
+            (
+              title: p.evaluation.title,
+              date: p.evaluation.date,
+              note: p.note,
+              average: p.classAverage,
+            ),
+        ],
+      ),
+    ];
+    final details = <Widget>[
+      Text('Détail', style: theme.textTheme.titleMedium),
+      for (final e in grid.evaluations.reversed)
+        _detail(context, e, grid.cell(student.id, e.id)),
+    ];
+    if (isDesktop(context)) {
+      return ListView(
+        padding: const EdgeInsets.all(desktopMargin),
+        children: [TwoColumns(left: summary, right: details)],
+      );
+    }
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [
-        Wrap(
-          spacing: 32,
-          runSpacing: 8,
-          children: [
-            _Figure(
-              label: 'Moyenne',
-              value: avg == null ? '—' : '${formatNote(avg)} / 20',
-            ),
-            _Figure(
-              label: 'Évaluations faites',
-              value: '$done / ${grid.evaluations.length}',
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text('Évolution', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        ProgressChart(
-          noteLabel: noteLabel,
-          points: [
-            for (final p in curve)
-              (
-                title: p.evaluation.title,
-                date: p.evaluation.date,
-                note: p.note,
-                average: p.classAverage,
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text('Détail', style: theme.textTheme.titleMedium),
-        for (final e in grid.evaluations.reversed)
-          _detail(context, e, grid.cell(student.id, e.id)),
-      ],
+      children: [...summary, const SizedBox(height: 16), ...details],
     );
   }
 

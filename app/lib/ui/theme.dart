@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'desktop.dart';
 import 'widgets/maquette.dart';
 
 /// Thème lisible sur petit écran, contrastes suffisants (cahier des charges).
@@ -10,6 +11,7 @@ ThemeData buildTheme() {
   final base = ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
+    pageTransitionsTheme: const AppPageTransitions(),
     visualDensity: VisualDensity.standard,
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),

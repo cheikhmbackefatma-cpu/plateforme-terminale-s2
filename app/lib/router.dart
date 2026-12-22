@@ -26,6 +26,7 @@ import 'ui/prof/evaluations/evaluations_page.dart';
 import 'ui/prof/evaluations/paper_grading_page.dart';
 import 'ui/prof/suivi/tracking_page.dart';
 import 'ui/eleve/profil_page.dart';
+import 'ui/eleve/sign_out.dart';
 import 'ui/eleve/suivi_page.dart';
 import 'ui/prof/exercices/ai_import_page.dart';
 import 'ui/prof/exercices/exercise_bank_page.dart';
@@ -73,6 +74,36 @@ GoRouter buildRouter(AppServices s) {
       (context, state) =>
           NoTransitionPage(key: state.pageKey, child: build(context));
 
+  final profMenu = AppMenu(
+    tabs: profTabs,
+    shortcuts: profShortcuts,
+    role: 'Professeur',
+    userName: () => session.profile?.fullName ?? '',
+    onSignOut: (_) => session.auth.signOut(),
+  );
+  final eleveMenu = AppMenu(
+    tabs: eleveTabs,
+    role: 'Élève',
+    userName: () => session.profile?.fullName ?? '',
+    onSignOut: (context) => signOutEleve(context, s),
+  );
+
+  // Écran de consultation : plein écran sur téléphone, à côté du menu sur
+  // ordinateur. L'épreuve, sa préparation et les éditeurs restent en plein
+  // écran partout : un clic dans le menu y ferait perdre le travail en cours.
+  GoRouterWidgetBuilder framed(
+    AppMenu menu,
+    Widget Function(GoRouterState) build, {
+    String? tab,
+  }) =>
+      (_, state) => Material(
+        child: DesktopFrame(
+          menu: menu,
+          location: tab ?? state.uri.path,
+          child: build(state),
+        ),
+      );
+
   GoRoute bacPaper([List<RouteBase> routes = const []]) => GoRoute(
     path: ':id',
     builder: (_, state) => BacPaperPage(
@@ -113,7 +144,7 @@ GoRouter buildRouter(AppServices s) {
       ),
       ShellRoute(
         builder: (_, state, child) =>
-            AppShell(tabs: eleveTabs, location: state.uri.path, child: child),
+            AppShell(menu: eleveMenu, location: state.uri.path, child: child),
         routes: [
           GoRoute(
             path: '/eleve',
@@ -122,9 +153,13 @@ GoRouter buildRouter(AppServices s) {
               GoRoute(
                 path: 'exercice/:id',
                 parentNavigatorKey: root,
-                builder: (_, state) => PracticeExercisePage(
-                  repo: s.exercises,
-                  exerciseId: state.pathParameters['id']!,
+                builder: framed(
+                  eleveMenu,
+                  (state) => PracticeExercisePage(
+                    repo: s.exercises,
+                    exerciseId: state.pathParameters['id']!,
+                  ),
+                  tab: '/eleve/entrainement',
                 ),
               ),
               GoRoute(
@@ -149,15 +184,22 @@ GoRouter buildRouter(AppServices s) {
               GoRoute(
                 path: 'corrige/:id',
                 parentNavigatorKey: root,
-                builder: (_, state) => CorrectionPage(
-                  repo: s.evaluations,
-                  attemptId: state.pathParameters['id']!,
+                builder: framed(
+                  eleveMenu,
+                  (state) => CorrectionPage(
+                    repo: s.evaluations,
+                    attemptId: state.pathParameters['id']!,
+                  ),
                 ),
               ),
               GoRoute(
                 path: 'mot-de-passe',
                 parentNavigatorKey: root,
-                builder: (_, _) => ChangePasswordPage(auth: session.auth),
+                builder: framed(
+                  eleveMenu,
+                  (_) => ChangePasswordPage(auth: session.auth),
+                  tab: '/eleve/profil',
+                ),
               ),
             ],
           ),
@@ -188,7 +230,7 @@ GoRouter buildRouter(AppServices s) {
       ),
       ShellRoute(
         builder: (_, state, child) =>
-            AppShell(tabs: profTabs, location: state.uri.path, child: child),
+            AppShell(menu: profMenu, location: state.uri.path, child: child),
         routes: [
           GoRoute(
             path: '/prof',
@@ -197,10 +239,13 @@ GoRouter buildRouter(AppServices s) {
               GoRoute(
                 path: 'copie/:id',
                 parentNavigatorKey: root,
-                builder: (_, state) => CorrectionPage(
-                  repo: s.evaluations,
-                  attemptId: state.pathParameters['id']!,
-                  title: 'Copie',
+                builder: framed(
+                  profMenu,
+                  (state) => CorrectionPage(
+                    repo: s.evaluations,
+                    attemptId: state.pathParameters['id']!,
+                    title: 'Copie',
+                  ),
                 ),
                 routes: [
                   GoRoute(
@@ -216,19 +261,28 @@ GoRouter buildRouter(AppServices s) {
               GoRoute(
                 path: 'eleves',
                 parentNavigatorKey: root,
-                builder: (_, _) => StudentsPage(classes: s.classes),
+                builder: framed(
+                  profMenu,
+                  (_) => StudentsPage(classes: s.classes),
+                ),
               ),
               GoRoute(
                 path: 'connectivite',
                 parentNavigatorKey: root,
-                builder: (_, _) => ConnectivityPage(classes: s.classes),
+                builder: framed(
+                  profMenu,
+                  (_) => ConnectivityPage(classes: s.classes),
+                ),
               ),
               GoRoute(
                 path: 'classe/:id',
                 parentNavigatorKey: root,
-                builder: (_, state) => ClassDetailPage(
-                  classId: state.pathParameters['id']!,
-                  classes: s.classes,
+                builder: framed(
+                  profMenu,
+                  (state) => ClassDetailPage(
+                    classId: state.pathParameters['id']!,
+                    classes: s.classes,
+                  ),
                 ),
               ),
             ],
@@ -253,9 +307,12 @@ GoRouter buildRouter(AppServices s) {
                   GoRoute(
                     path: 'copies',
                     parentNavigatorKey: root,
-                    builder: (_, state) => AttemptsPage(
-                      repo: s.evaluations,
-                      evaluationId: state.pathParameters['id']!,
+                    builder: framed(
+                      profMenu,
+                      (state) => AttemptsPage(
+                        repo: s.evaluations,
+                        evaluationId: state.pathParameters['id']!,
+                      ),
                     ),
                   ),
                 ],
