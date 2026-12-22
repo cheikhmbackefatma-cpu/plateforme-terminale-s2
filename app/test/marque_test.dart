@@ -13,8 +13,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: LoginPage(auth: f.services.session.auth)),
     );
-    expect(find.byType(LogoBacEnPoche), findsOneWidget);
-    expect(find.text('Bac\nEn\nPoche'), findsOneWidget);
+    expect(find.byType(MarqueBacEnPoche), findsOneWidget);
+    expect(find.text('Bac\nEn\nPoche', findRichText: true), findsOneWidget);
   });
 
   test('le message envoyé aux élèves porte le nouveau nom', () {

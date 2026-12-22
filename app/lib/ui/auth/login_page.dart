@@ -51,7 +51,7 @@ class _LoginPageState extends State<LoginPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Center(child: LogoBacEnPoche()),
+              const MarqueBacEnPoche(),
               const SizedBox(height: 16),
               Text(
                 'Maths Terminale S2',
