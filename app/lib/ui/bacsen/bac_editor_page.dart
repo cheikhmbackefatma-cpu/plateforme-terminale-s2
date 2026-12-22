@@ -118,8 +118,8 @@ class _BacEditorPageState extends State<BacEditorPage> {
         true => 'Publié : les élèves sont prévenus.',
         false =>
           'Publié. La notification n\'est pas partie, mais les élèves voient '
-              'l\'épreuve dans BACSEN.',
-        null => 'Publié : les élèves voient l\'épreuve dans BACSEN.',
+              'l\'épreuve dans BacSen.',
+        null => 'Publié : les élèves voient l\'épreuve dans BacSen.',
       });
       Navigator.of(context).pop();
     } on BacPaperExists {

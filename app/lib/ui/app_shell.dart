@@ -9,13 +9,13 @@ const profTabs = <ShellTab>[
   (route: '/prof', icon: Icons.home, label: 'Accueil'),
   (route: '/prof/evaluations', icon: Icons.assignment, label: 'Évaluations'),
   (route: '/prof/exercices', icon: Icons.library_books, label: 'Exercices'),
-  (route: '/prof/bacsen', icon: Icons.school, label: 'BACSEN'),
+  (route: '/prof/bacsen', icon: Icons.school, label: 'BacSen'),
   (route: '/prof/suivi', icon: Icons.insights, label: 'Suivi'),
 ];
 
 const eleveTabs = <ShellTab>[
   (route: '/eleve', icon: Icons.home, label: 'Accueil'),
-  (route: '/eleve/bacsen', icon: Icons.school, label: 'BACSEN'),
+  (route: '/eleve/bacsen', icon: Icons.school, label: 'BacSen'),
   (
     route: '/eleve/entrainement',
     icon: Icons.fitness_center,

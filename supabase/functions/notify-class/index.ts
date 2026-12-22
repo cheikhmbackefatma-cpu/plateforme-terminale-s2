@@ -1,6 +1,6 @@
 // Prévient les élèves d'une classe qu'une évaluation vient d'être publiée
 // (notification Firebase Cloud Messaging envoyée au sujet « classe_<id> »),
-// ou toutes les classes qu'une épreuve ou une correction BACSEN est en ligne.
+// ou toutes les classes qu'une épreuve ou une correction BacSen est en ligne.
 // Corps : { evaluation_id } ou { bac_paper_id, correction: true|false }.
 //
 // Secret à créer dans Supabase > Edge Functions > Secrets :
@@ -106,8 +106,8 @@ Deno.serve(async (req) => {
     const session = paper.session === "remplacement" ? "session de remplacement" : "session normale";
     notification = {
       title: body.correction === true
-        ? `BACSEN : correction du bac ${paper.year}`
-        : `BACSEN : épreuve du bac ${paper.year}`,
+        ? `BacSen : correction du bac ${paper.year}`
+        : `BacSen : épreuve du bac ${paper.year}`,
       body: `${paper.subject}, ${session}. À consulter dans l'application.`,
     };
     data = { bac_paper_id: paper.id };

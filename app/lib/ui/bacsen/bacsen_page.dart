@@ -5,7 +5,7 @@ import '../../data/bac_repository.dart';
 import '../../domain/bac_paper.dart';
 import '../widgets/maquette.dart';
 
-/// BACSEN : épreuves du bac classées par année. L'élève les consulte ; le prof
+/// BacSen : épreuves du bac classées par année. L'élève les consulte ; le prof
 /// ([isProf]) les publie, ajoute la correction, modifie ou supprime.
 class BacsenPage extends StatefulWidget {
   const BacsenPage({super.key, required this.repo, this.isProf = false});
@@ -41,7 +41,7 @@ class _BacsenPageState extends State<BacsenPage> {
       appBar: AppBar(
         toolbarHeight: 64,
         title: TwoLineTitle(
-          'BACSEN',
+          'BacSen',
           widget.isProf
               ? 'Épreuves publiées aux élèves'
               : 'Les épreuves du bac, par année',
@@ -81,7 +81,7 @@ class _BacsenPageState extends State<BacsenPage> {
       return InfoCard(
         icon: Icons.construction,
         title: widget.isProf
-            ? 'BACSEN n\'est pas encore installé'
+            ? 'BacSen n\'est pas encore installé'
             : 'Les épreuves arrivent bientôt',
         subtitle: widget.isProf
             ? 'Collez le fichier bacsen.sql dans Supabase (SQL Editor), puis '

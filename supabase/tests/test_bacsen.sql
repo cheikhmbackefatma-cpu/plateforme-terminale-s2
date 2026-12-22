@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP 1
--- BACSEN : le prof publie, les élèves lisent
+-- BacSen : le prof publie, les élèves lisent
 insert into auth.users (id, email, raw_user_meta_data) values
  ('00000000-0000-0000-0000-0000000000a1', 'prof@ecole.sn', '{"full_name":"M. Diop"}'),
  ('00000000-0000-0000-0000-0000000000b1', 'awa@ecole.sn', '{"full_name":"Awa Ndiaye"}');
@@ -42,4 +42,4 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-\echo 'TOUS LES TESTS BACSEN PASSENT'
+\echo 'TOUS LES TESTS BacSen PASSENT'

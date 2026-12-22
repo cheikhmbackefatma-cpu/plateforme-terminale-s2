@@ -57,7 +57,7 @@ class _BacPaperPageState extends State<BacPaperPage> {
         final p = snap.data;
         if (p == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('BACSEN')),
+            appBar: AppBar(title: const Text('BacSen')),
             body: Center(
               child: snap.connectionState != ConnectionState.done
                   ? const CircularProgressIndicator()

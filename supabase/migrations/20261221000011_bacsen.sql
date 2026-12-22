@@ -1,4 +1,4 @@
--- BACSEN : épreuves du bac publiées par le prof, avec leur correction,
+-- BacSen : épreuves du bac publiées par le prof, avec leur correction,
 -- classées par année. Les élèves les consultent, seul le prof les publie.
 -- Les PDF sont convertis en pages (images) par l'app, comme les exercices PDF.
 -- Ce script peut être exécuté plusieurs fois sans risque.

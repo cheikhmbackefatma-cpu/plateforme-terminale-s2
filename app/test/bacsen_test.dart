@@ -274,7 +274,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(r.saves, 1);
     expect(r.notified, [('nouveau1', false)]);
-    expect(find.text('BACSEN'), findsOneWidget);
+    expect(find.text('BacSen'), findsOneWidget);
 
     await tester.tap(find.text('Publier une épreuve'));
     await tester.pumpAndSettle();

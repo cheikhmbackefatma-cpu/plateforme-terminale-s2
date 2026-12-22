@@ -82,7 +82,7 @@ void main() {
     expect(find.text('Dev. 2'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
 
-    await tester.tap(find.text('BACSEN'));
+    await tester.tap(find.text('BacSen'));
     await tester.pumpAndSettle();
     expect(find.text('Publier une épreuve'), findsOneWidget);
     expect(router.state.uri.path, '/prof/bacsen');

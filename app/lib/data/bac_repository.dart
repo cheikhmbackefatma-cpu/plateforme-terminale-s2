@@ -7,16 +7,16 @@ import 'package:uuid/uuid.dart';
 import '../domain/bac_paper.dart';
 import 'local/local_store.dart';
 
-/// La base n'a pas encore la mise à jour SQL de BACSEN (migration 11).
+/// La base n'a pas encore la mise à jour SQL de BacSen (migration 11).
 class BacsenNotInstalled implements Exception {
   @override
-  String toString() => 'BACSEN n\'est pas encore installé sur le serveur.';
+  String toString() => 'BacSen n\'est pas encore installé sur le serveur.';
 }
 
 /// L'épreuve (année, session, matière) est déjà publiée.
 class BacPaperExists implements Exception {}
 
-/// Épreuves du bac (BACSEN) : publication par le prof, lecture par l'élève.
+/// Épreuves du bac (BacSen) : publication par le prof, lecture par l'élève.
 class BacRepository {
   BacRepository(this._client, this._store);
 

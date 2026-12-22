@@ -10,7 +10,7 @@ enum BacSession {
 /// Matières proposées à la publication (les maths d'abord).
 const bacSubjects = ['Mathématiques', 'Sciences physiques', 'SVT'];
 
-/// Épreuve du bac publiée dans BACSEN, avec sa correction (parfois à venir).
+/// Épreuve du bac publiée dans BacSen, avec sa correction (parfois à venir).
 /// Les PDF sont gardés en pages (images), lisibles partout et hors ligne.
 class BacPaper {
   const BacPaper({
