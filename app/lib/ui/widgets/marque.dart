@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'maquette.dart';
+
 /// Nom de l'application, tel qu'il est affiché à l'écran.
 const appName = 'BacEnPoche';
 
-/// Logo choisi : un B et une courbe de fonction sur fond bleu nuit. Même
-/// dessin que l'icône de l'application.
+/// Logo choisi : un B et une courbe de fonction sur le bleu de
+/// l'application (mêmes couleurs que [Maquette]). Même dessin que l'icône.
 class LogoBacEnPoche extends StatelessWidget {
   const LogoBacEnPoche({super.key, this.size = 128});
 
@@ -24,9 +26,6 @@ class LogoBacEnPoche extends StatelessWidget {
 class MarqueBacEnPoche extends StatelessWidget {
   const MarqueBacEnPoche({super.key});
 
-  static const _nuit = Color(0xFF1B2A4E);
-  static const _orange = Color(0xFFEA8318);
-
   @override
   Widget build(BuildContext context) => const Row(
     mainAxisAlignment: MainAxisAlignment.center,
@@ -38,7 +37,7 @@ class MarqueBacEnPoche extends StatelessWidget {
           TextSpan(
             text: 'Bac\n',
             children: [
-              TextSpan(text: 'En\n', style: TextStyle(color: _orange)),
+              TextSpan(text: 'En\n', style: TextStyle(color: Maquette.orange)),
               TextSpan(text: 'Poche'),
             ],
           ),
@@ -50,7 +49,7 @@ class MarqueBacEnPoche extends StatelessWidget {
             fontSize: 42,
             height: 0.96,
             letterSpacing: -0.8,
-            color: _nuit,
+            color: Maquette.blue,
           ),
         ),
       ),
