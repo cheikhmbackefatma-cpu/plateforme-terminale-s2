@@ -66,7 +66,7 @@ class _PdfExercisePageState extends State<PdfExercisePage> {
       if (mounted) {
         setState(() {
           _chapters = c;
-          _chapterId = c.firstOrNull?.id;
+          _chapterId = Chapter.defaultId(c);
         });
       }
     }, onError: (Object e) => mounted ? showError(context, e) : null);
@@ -116,7 +116,10 @@ class _PdfExercisePageState extends State<PdfExercisePage> {
       showInfo(context, 'Donnez un titre à l\'exercice.');
       return;
     }
-    if (_chapterId == null) return;
+    if (_chapterId == null) {
+      showInfo(context, 'Choisissez un chapitre.');
+      return;
+    }
     setState(() => _busy = true);
     try {
       final images = <String>[];
@@ -199,7 +202,11 @@ class _PdfExercisePageState extends State<PdfExercisePage> {
                 children: [
                   if (_chapters.isNotEmpty)
                     DropdownMenu<int>(
-                      label: const Text('Chapitre'),
+                      label: Text(
+                        Chapter.defaultId(_chapters) == null
+                            ? 'Chapitre'
+                            : 'Chapitre (facultatif)',
+                      ),
                       initialSelection: _chapterId,
                       dropdownMenuEntries: [
                         for (final c in _chapters)

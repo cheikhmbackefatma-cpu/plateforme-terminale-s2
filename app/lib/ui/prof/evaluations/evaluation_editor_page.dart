@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,6 +63,11 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
   Iterable<ExerciseSummary> get _choices =>
       _bank.where((e) => !e.archived || _selected.contains(e.id));
   bool _published = false;
+
+  /// Retirée de la publication ; clé et exercices tels que les copies les ont.
+  bool _withdrawn = false;
+  String _savedCode = '';
+  List<String> _savedExercises = const [];
   bool _loading = true;
   bool _busy = false;
 
@@ -93,10 +99,13 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
         _shuffle = e.shuffle;
         _rule = e.networkRule;
         _published = e.published;
+        _withdrawn = e.withdrawn;
         _paper = e.hasPaper;
         if (e.rubric.isNotEmpty) _rubric = [...e.rubric];
         _code.text = await widget.repo.accessCode(_id!) ?? _code.text;
         _selected.addAll(await widget.repo.exerciseIds(_id!));
+        _savedCode = normalizeAccessCode(_code.text);
+        _savedExercises = [..._selected];
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -156,6 +165,21 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
     }
     setState(() => _busy = true);
     try {
+      // Retirée après des copies : le sujet et la clé restent les mêmes.
+      final restore =
+          publish && _withdrawn && await widget.repo.hasAttempts(_id!);
+      if (restore &&
+          (normalizeAccessCode(_code.text) != _savedCode ||
+              !listEquals(_selected, _savedExercises))) {
+        if (mounted) {
+          showInfo(
+            context,
+            'Des copies ont déjà été reçues : gardez la même clé d\'accès et '
+            'les mêmes exercices.',
+          );
+        }
+        return;
+      }
       _id = await widget.repo.save(
         id: _id,
         classId: _classId!,
@@ -170,11 +194,16 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
         paperPoints: _paper ? _paperTotal : 0,
         rubric: _paper ? _rubric : const [],
       );
-      if (publish) {
+      if (restore) {
+        await widget.repo.restore(await widget.repo.get(_id!));
+        _withdrawn = false;
+        if (mounted) showInfo(context, 'Évaluation remise en publication.');
+      } else if (publish) {
         final info = await widget.repo.get(_id!);
         final firstPublish = !_published;
         final size = await widget.repo.publish(info, _selected, _code.text);
         _published = true;
+        _withdrawn = false;
         final notified =
             firstPublish && await widget.repo.notifyStudents(info.id);
         final canNotify = !info.isClosed(DateTime.now());
@@ -210,7 +239,7 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                     const Text(
                       'Prévenez la classe : le message WhatsApp est déjà '
                       'écrit, sans la clé. Au début de l\'épreuve, envoyez la '
-                      'clé depuis la liste des évaluations (menu ⋮).',
+                      'clé depuis la liste des évaluations (les trois points).',
                     ),
                   ],
                 ],
@@ -242,6 +271,24 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  String get _publishLabel => _withdrawn
+      ? 'Remettre en publication'
+      : _published
+      ? 'Republier'
+      : 'Publier';
+
+  (String, String) get _notice => _withdrawn
+      ? (
+          'Évaluation retirée',
+          'Elle n\'est plus proposée aux élèves qui ne l\'ont pas faite. Les '
+              'copies et les notes sont gardées.',
+        )
+      : (
+          'Évaluation déjà publiée',
+          'Republier remplace le sujet téléchargé par les élèves, tant '
+              'qu\'aucune copie n\'est arrivée.',
+        );
 
   double get _paperTotal => _rubric.fold(0, (s, r) => s + r.points);
 
@@ -483,13 +530,10 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
       padding: const EdgeInsets.all(desktopMargin),
       children: [
         if (_published)
-          const NoticeBox(
+          NoticeBox(
             accent: Maquette.orange,
-            margin: EdgeInsets.only(bottom: 18),
-            child: Text(
-              'Évaluation déjà publiée. Republier remplace le sujet téléchargé '
-              'par les élèves, tant qu\'aucune copie n\'est arrivée.',
-            ),
+            margin: const EdgeInsets.only(bottom: 18),
+            child: Text('${_notice.$1}. ${_notice.$2}'),
           ),
         TwoColumns(
           left: [
@@ -647,11 +691,11 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
             ),
             const SizedBox(width: 12),
             SizedBox(
-              width: 130,
+              width: _withdrawn ? 230 : 130,
               height: 42,
               child: BusyButton(
                 busy: _busy,
-                label: _published ? 'Republier' : 'Publier',
+                label: _publishLabel,
                 onPressed: () => _save(publish: true),
               ),
             ),
@@ -670,14 +714,11 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     if (_published)
-                      const Card(
+                      Card(
                         child: ListTile(
-                          leading: Icon(Icons.info_outline),
-                          title: Text('Évaluation déjà publiée'),
-                          subtitle: Text(
-                            'Republier remplace le sujet téléchargé par les élèves, '
-                            'tant qu\'aucune copie n\'est arrivée.',
-                          ),
+                          leading: const Icon(Icons.info_outline),
+                          title: Text(_notice.$1),
+                          subtitle: Text(_notice.$2),
                         ),
                       ),
                     TextField(
@@ -791,7 +832,7 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                     Expanded(
                       child: BusyButton(
                         busy: _busy,
-                        label: _published ? 'Republier' : 'Publier',
+                        label: _publishLabel,
                         onPressed: () => _save(publish: true),
                       ),
                     ),

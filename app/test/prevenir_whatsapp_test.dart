@@ -211,8 +211,15 @@ void main() {
 
       testWidgets('depuis la liste, si elle n\'est pas fermée', (tester) async {
         await show(tester, EvaluationsPage(repo: faux.services.evaluations));
-        expect(find.text('Copies'), findsNWidgets(evaluations.length));
-        await tester.tap(find.byTooltip('Autres actions'));
+        // Fermée : rien à annoncer.
+        await tester.tap(find.byTooltip('Autres actions').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Retirer de la publication'), findsOneWidget);
+        expect(find.textContaining('WhatsApp'), findsNothing);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Autres actions').last);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Prévenir sur WhatsApp'));
         await tester.pumpAndSettle();
