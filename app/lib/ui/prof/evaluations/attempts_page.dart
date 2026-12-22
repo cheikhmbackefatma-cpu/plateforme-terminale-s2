@@ -6,6 +6,7 @@ import '../../../domain/exam_guard.dart';
 import '../../../domain/paper.dart';
 import '../../widgets/common.dart';
 import '../../desktop.dart';
+import 'desktop_attempts.dart';
 import '../../widgets/maquette.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 
@@ -36,12 +37,15 @@ class _AttemptsPageState extends State<AttemptsPage> {
   late Future<List<AttemptRow>> _future = _fetch();
   Map<String, ReopenInfo> _reopens = {};
   int _duration = 60;
+  String _title = '';
 
   Future<List<AttemptRow>> _fetch() async {
     final rows = await widget.repo.attempts(evaluationId: widget.evaluationId);
     _reopens = await widget.repo.reopenInfos(evaluationId: widget.evaluationId);
     try {
-      _duration = (await widget.repo.get(widget.evaluationId)).durationMinutes;
+      final e = await widget.repo.get(widget.evaluationId);
+      _duration = e.durationMinutes;
+      _title = e.title;
     } catch (_) {}
     return rows;
   }
@@ -50,7 +54,10 @@ class _AttemptsPageState extends State<AttemptsPage> {
 
   /// Copie rendue par erreur : le prof la renvoie à l'élève avec du temps.
   Future<void> _reopen(AttemptRow r) async {
-    final suggested = suggestedReopenMinutes(_duration, r.elapsedSeconds);
+    final suggested = suggestedReopenMinutes(
+      _duration,
+      r.workedSeconds(_duration),
+    );
     final minutes = await showDialog<int>(
       context: context,
       builder: (context) =>
@@ -108,6 +115,17 @@ class _AttemptsPageState extends State<AttemptsPage> {
               child: Text('Aucune copie reçue pour le moment.'),
             );
           }
+          if (isDesktop(context)) {
+            return DesktopAttempts(
+              title: _title,
+              rows: rows,
+              reopens: _reopens,
+              durationMinutes: _duration,
+              onOpen: _open,
+              onReopen: _reopen,
+              onCancelReopen: _cancelReopen,
+            );
+          }
           final notes = [for (final r in rows) ?r.note20];
           final toGrade = rows.where((r) => r.paperStatus == 'recue').length;
           final missing = rows.where((r) => r.paperStatus == 'attendue').length;
@@ -117,10 +135,7 @@ class _AttemptsPageState extends State<AttemptsPage> {
                     .toStringAsFixed(2)
                     .replaceAll('.', ',');
           return ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: isDesktop(context) ? desktopMargin : 16,
-              vertical: 12,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
@@ -205,7 +220,7 @@ class _AttemptsPageState extends State<AttemptsPage> {
     final reopened = reopen?.open ?? false;
     final details = [
       'rendue le ${formatDate(r.submittedAt)}',
-      '${r.elapsedSeconds ~/ 60} min',
+      '${r.workedSeconds(_duration) ~/ 60} min',
       if (r.submitReason == 'temps') 'temps écoulé',
       if (r.submitReason == 'incident') 'rendue après incident',
       if (r.late) 'commencée après la fermeture',

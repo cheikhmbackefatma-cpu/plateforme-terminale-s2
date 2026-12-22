@@ -109,6 +109,69 @@ void main() {
     expect(find.text('Épreuve et correction'), findsNothing);
   });
 
+  testWidgets('banque : recherche et vues', (tester) async {
+    final router = await open(tester, prof, const Size(1366, 768));
+    router.go('/prof/exercices');
+    await tester.pumpAndSettle();
+    expect(find.text('Exercice 0'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'exercice 2');
+    await tester.pumpAndSettle();
+    expect(find.text('Exercice 0'), findsNothing);
+    expect(find.text('Exercice 2'), findsOneWidget);
+    await tester.tap(find.text('Archives'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucun exercice ne correspond.'), findsOneWidget);
+  });
+
+  testWidgets('connectivité : les chiffres filtrent le tableau', (
+    tester,
+  ) async {
+    final router = await open(tester, prof, const Size(1366, 768));
+    router.go('/prof/connectivite');
+    await tester.pumpAndSettle();
+    expect(find.text('Awa Ndiaye'), findsOneWidget);
+    await tester.tap(find.text('Jamais connectés'));
+    await tester.pumpAndSettle();
+    expect(find.text('Awa Ndiaye'), findsNothing);
+    expect(find.text('Moussa Fall'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('copies reçues : incidents résumés, détail à la demande', (
+    tester,
+  ) async {
+    final router = await open(tester, prof, const Size(1366, 768));
+    router.go('/prof/evaluations/e5/copies');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Avec incidents'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('12 sorties (4 min) · Verrouillage désactivé'),
+      findsOneWidget,
+    );
+    expect(find.text('Passée dans Safari'), findsOneWidget);
+    await tester.tap(find.byTooltip('Actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Détail des incidents'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sortie de l\'application'), findsWidgets);
+  });
+
+  testWidgets('réglage : durée tapée au clavier, vérifiée', (tester) async {
+    final router = await open(tester, prof, const Size(1366, 900));
+    router.go('/prof/evaluations/nouveau');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Devoir');
+    await tester.enterText(find.byKey(const Key('duree')), '400');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pump();
+    expect(find.text('La durée va de 10 à 300 minutes.'), findsOneWidget);
+    await tester.tap(find.text('Épreuve blanche'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '240'), findsOneWidget);
+    expect(find.text('10 à 300'), findsNothing);
+  });
+
   for (final size in const [
     Size(1000, 600),
     Size(1280, 680),
@@ -123,6 +186,7 @@ void main() {
             '/prof/classe/c1',
             '/prof/evaluations/e5/copies',
             '/prof/bacsen/b25',
+            '/prof/evaluations/nouveau',
           ],
         ),
         (

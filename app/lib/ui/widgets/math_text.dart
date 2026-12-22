@@ -80,3 +80,41 @@ class MathText extends StatelessWidget {
     return Text.rich(TextSpan(style: base, children: spans));
   }
 }
+
+/// Titre saisi sans \$ : « (x+1)e^{-x} » s'affiche avec de vrais exposants.
+class MathTitle extends StatelessWidget {
+  const MathTitle(this.text, {super.key, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  static final _sup = RegExp(r'\^(?:\{([^{}]*)\}|(\w))');
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.contains(r'$')) return MathText(text, style: style);
+    final size = style.fontSize ?? 15;
+    final spans = <InlineSpan>[];
+    var last = 0;
+    for (final m in _sup.allMatches(text)) {
+      spans
+        ..add(TextSpan(text: text.substring(last, m.start)))
+        ..add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: Transform.translate(
+              offset: Offset(0, -size * 0.4),
+              child: Text(
+                (m.group(1) ?? m.group(2)!).replaceAll('-', '−'),
+                style: style.copyWith(fontSize: size * 0.75),
+              ),
+            ),
+          ),
+        );
+      last = m.end;
+    }
+    spans.add(TextSpan(text: text.substring(last)));
+    return Text.rich(TextSpan(style: style, children: spans));
+  }
+}

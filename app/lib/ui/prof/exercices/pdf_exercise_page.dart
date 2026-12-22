@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/exercise_repository.dart';
 import '../../../domain/exercise.dart';
 import '../../../domain/pdf_pages.dart';
+import '../../desktop.dart';
 import '../../widgets/common.dart';
 import '../../widgets/page_viewer.dart';
 
@@ -245,30 +246,32 @@ class _PdfExercisePageState extends State<PdfExercisePage> {
         ),
       ),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _busy ? null : () => _save(publish: false),
-                  child: const Text('Brouillon'),
+        child: BottomButtons(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : () => _save(publish: false),
+                    child: const Text('Brouillon'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  icon: _busy
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.publish),
-                  label: const Text('Publier'),
-                  onPressed: _busy ? null : () => _save(publish: true),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: _busy
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.publish),
+                    label: const Text('Publier'),
+                    onPressed: _busy ? null : () => _save(publish: true),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

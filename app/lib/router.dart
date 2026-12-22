@@ -7,6 +7,7 @@ import 'domain/evaluation_package.dart';
 import 'domain/exercise.dart';
 import 'services.dart';
 import 'ui/app_shell.dart';
+import 'ui/desktop.dart';
 import 'ui/auth/login_page.dart';
 import 'ui/auth/password_pages.dart';
 import 'ui/bacsen/bac_editor_page.dart';
@@ -296,11 +297,13 @@ GoRouter buildRouter(AppServices s) {
                 parentNavigatorKey: root,
                 builder: (_, state) {
                   final id = state.pathParameters['id']!;
-                  return EvaluationEditorPage(
-                    repo: s.evaluations,
-                    exercises: s.exercises,
-                    classes: s.classes,
-                    evaluationId: id == 'nouveau' ? null : id,
+                  return EditorFrame(
+                    child: EvaluationEditorPage(
+                      repo: s.evaluations,
+                      exercises: s.exercises,
+                      classes: s.classes,
+                      evaluationId: id == 'nouveau' ? null : id,
+                    ),
                   );
                 },
                 routes: [
@@ -326,12 +329,14 @@ GoRouter buildRouter(AppServices s) {
               GoRoute(
                 path: 'import',
                 parentNavigatorKey: root,
-                builder: (_, _) => AiImportPage(repo: s.exercises),
+                builder: (_, _) =>
+                    EditorFrame(child: AiImportPage(repo: s.exercises)),
               ),
               GoRoute(
                 path: 'pdf',
                 parentNavigatorKey: root,
-                builder: (_, _) => PdfExercisePage(repo: s.exercises),
+                builder: (_, _) =>
+                    EditorFrame(child: PdfExercisePage(repo: s.exercises)),
               ),
               GoRoute(
                 path: ':id',
@@ -339,11 +344,13 @@ GoRouter buildRouter(AppServices s) {
                 builder: (_, state) {
                   final id = state.pathParameters['id']!;
                   final extra = state.extra as DraftArgs?;
-                  return ExerciseEditorPage(
-                    repo: s.exercises,
-                    exerciseId: id == 'nouveau' ? null : id,
-                    draft: extra?.exercise,
-                    warnings: extra?.warnings ?? const [],
+                  return EditorFrame(
+                    child: ExerciseEditorPage(
+                      repo: s.exercises,
+                      exerciseId: id == 'nouveau' ? null : id,
+                      draft: extra?.exercise,
+                      warnings: extra?.warnings ?? const [],
+                    ),
                   );
                 },
               ),

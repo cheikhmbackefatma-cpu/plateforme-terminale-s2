@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/exercise_repository.dart';
 import '../../../domain/exercise.dart';
 import '../../desktop.dart';
+import '../../desktop_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/maquette.dart';
+import '../../widgets/math_text.dart';
 
 /// Banque d'exercices du prof, filtrée par chapitre et par statut.
 class ExerciseBankPage extends StatefulWidget {
@@ -21,16 +24,21 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
   int? _chapterId;
   ExerciseStatus? _status;
   bool _archives = false;
+
+  /// Recherche par titre (ordinateur).
+  String _search = '';
   late Future<List<ExerciseSummary>> _future = _fetch();
 
   Future<List<ExerciseSummary>> _fetch() async {
     _chapters = await widget.repo.chapters();
-    return widget.repo.list(
-      chapterId: _chapterId,
-      status: _status,
-      archived: _archives,
-    );
+    // Toute la banque d'un coup : filtres et nombres sont immédiats.
+    return widget.repo.list(archived: null);
   }
+
+  bool _visible(ExerciseSummary e) =>
+      e.archived == _archives &&
+      (_chapterId == null || e.chapterId == _chapterId) &&
+      (_status == null || e.status == _status);
 
   void _reload() => setState(() => _future = _fetch());
 
@@ -103,68 +111,225 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
     ],
   );
 
+  Widget _menu(ExerciseSummary e) => PopupMenuButton<VoidCallback>(
+    tooltip: 'Actions',
+    color: Colors.white,
+    icon: const Icon(Icons.more_vert, color: Maquette.grey),
+    onSelected: (action) => action(),
+    itemBuilder: (_) => [
+      _item(Icons.edit_outlined, 'Modifier', () => _openExercise(e)),
+      _item(
+        e.archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+        e.archived ? 'Remettre dans la banque' : 'Archiver',
+        () => _setArchived(e, !e.archived),
+      ),
+      const PopupMenuDivider(),
+      _item(
+        Icons.delete_outline,
+        'Supprimer',
+        () => _delete(e),
+        color: Maquette.red,
+      ),
+    ],
+  );
+
+  PopupMenuItem<VoidCallback> _item(
+    IconData icon,
+    String label,
+    VoidCallback action, {
+    Color? color,
+  }) => PopupMenuItem(
+    value: action,
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: color ?? Maquette.blue),
+        const SizedBox(width: 12),
+        Text(label, style: TextStyle(color: color)),
+      ],
+    ),
+  );
+
+  void _openExercise(ExerciseSummary e) => _open('/prof/exercices/${e.id}');
+
   Widget _table(List<ExerciseSummary> list) => DesktopTable(
+    scrollable: true,
     columns: const [
-      ('Exercice', 6),
+      ('Exercice', 7),
       ('Chapitre', 4),
       ('Contenu', 3),
-      ('Niveau', 2),
+      ('Niveau', 3),
       ('État', 2),
     ],
     rows: [
       for (final e in list)
         (
-          onTap: () => _open('/prof/exercices/${e.id}'),
+          onTap: () => _openExercise(e),
           cells: [
-            Text(
-              e.title,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            Row(
+              children: [
+                RowBadge(
+                  round: false,
+                  icon: e.isPdfOnly ? Icons.picture_as_pdf : Icons.checklist,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MathTitle(
+                        e.title,
+                        style: DefaultTextStyle.of(context).style.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (e.source == 'ia' || !e.practice)
+                        Text(
+                          [
+                            if (e.source == 'ia') 'Créé avec l\'IA',
+                            if (!e.practice) 'Évaluations seulement',
+                          ].join(' · '),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Maquette.grey,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             Text(_chapterTitle(e.chapterId)),
             Text(
-              [
-                e.isPdfOnly
-                    ? 'PDF · ${e.pageCount} page(s)'
-                    : '${e.questionCount} question(s)',
-                if (e.source == 'ia') 'IA',
-                if (!e.practice) 'évaluations seulement',
-              ].join(' · '),
+              e.isPdfOnly
+                  ? 'PDF, ${compte(e.pageCount, 'page')}'
+                  : compte(e.questionCount, 'question'),
             ),
-            Text(['Facile', 'Moyen', 'Difficile'][e.difficulty - 1]),
+            _Level(e.difficulty),
             e.status == ExerciseStatus.publie
                 ? const StatusTag.ok('Publié')
                 : const StatusTag.todo('Brouillon'),
-            Align(alignment: Alignment.centerRight, child: _actions(e)),
           ],
         ),
     ],
+    actions: [for (final e in list) _menu(e)],
   );
+
+  Widget _desktop(AsyncSnapshot<List<ExerciseSummary>> snap) {
+    if (snap.hasError) return Center(child: Text('Erreur : ${snap.error}'));
+    // Pendant une actualisation, le tableau précédent reste affiché.
+    if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+    final all = snap.data!
+        .where((e) => _chapterId == null || e.chapterId == _chapterId)
+        .where((e) => e.title.toLowerCase().contains(_search))
+        .toList();
+    final list = all.where(_visible).toList();
+    int count(bool archives, [ExerciseStatus? status]) => all
+        .where((e) => e.archived == archives)
+        .where((e) => status == null || e.status == status)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        desktopMargin,
+        20,
+        desktopMargin,
+        desktopMargin,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesktopToolbar(
+            children: [
+              SearchBox(
+                hint: 'Rechercher un exercice',
+                onChanged: (v) =>
+                    setState(() => _search = v.trim().toLowerCase()),
+              ),
+              FilterMenu<int?>(
+                icon: Icons.menu_book,
+                value: _chapterId,
+                items: [
+                  (null, 'Tous les chapitres'),
+                  for (final c in _chapters) (c.id, c.title),
+                ],
+                onChanged: (v) => setState(() => _chapterId = v),
+              ),
+              FilterTabs<(bool, ExerciseStatus?)>(
+                value: (_archives, _archives ? null : _status),
+                items: [
+                  ((false, null), 'Tous', count(false)),
+                  (
+                    (false, ExerciseStatus.publie),
+                    'Publiés',
+                    count(false, ExerciseStatus.publie),
+                  ),
+                  (
+                    (false, ExerciseStatus.brouillon),
+                    'Brouillons',
+                    count(false, ExerciseStatus.brouillon),
+                  ),
+                  ((true, null), 'Archives', count(true)),
+                ],
+                onChanged: (v) => setState(() {
+                  _archives = v.$1;
+                  _status = v.$2;
+                }),
+              ),
+            ],
+          ),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(48),
+              child: Text(
+                snap.data!.isEmpty
+                    ? 'Aucun exercice. Créez un QCM ou déposez un PDF.'
+                    : 'Aucun exercice ne correspond.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Maquette.grey),
+              ),
+            )
+          else
+            Flexible(child: _table(list)),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final desktop = isDesktop(context);
-    final side = desktop ? desktopMargin : 16.0;
-    // Ordinateur : boutons côte à côte, à la largeur de leur texte.
-    final buttons = desktop
-        ? FilledButton.styleFrom(minimumSize: const Size(0, 44))
-        : null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_archives ? 'Exercices archivés' : 'Banque d\'exercices'),
+        title: Text(
+          _archives && !desktop ? 'Exercices archivés' : 'Banque d\'exercices',
+        ),
         actions: [
-          if (desktop && !_archives)
+          if (desktop) ...[
+            ToolbarButton(
+              icon: Icons.auto_awesome,
+              label: 'QCM avec une IA',
+              onPressed: () => _open('/prof/exercices/import'),
+            ),
+            const SizedBox(width: 10),
+            ToolbarButton(
+              icon: Icons.picture_as_pdf,
+              label: 'Exercice PDF',
+              onPressed: () => _open('/prof/exercices/pdf'),
+            ),
             HeaderButton(
               icon: Icons.add,
               label: 'Nouvel exercice',
               onPressed: () => _open('/prof/exercices/nouveau'),
             ),
+          ],
         ],
       ),
       body: FutureBuilder<List<ExerciseSummary>>(
         future: _future,
         builder: (context, snap) {
+          if (desktop) return _desktop(snap);
           final filters = Padding(
-            padding: EdgeInsets.fromLTRB(side, 16, side, 0),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Wrap(
               spacing: 12,
               runSpacing: 8,
@@ -185,8 +350,7 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
                   ],
                   selected: {_archives},
                   onSelectionChanged: (s) {
-                    _archives = s.first;
-                    _reload();
+                    setState(() => _archives = s.first);
                   },
                 ),
                 DropdownMenu<int?>(
@@ -198,8 +362,7 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
                       DropdownMenuEntry(value: c.id, label: c.title),
                   ],
                   onSelected: (v) {
-                    _chapterId = v;
-                    _reload();
+                    setState(() => _chapterId = v);
                   },
                 ),
                 SegmentedButton<ExerciseStatus?>(
@@ -216,8 +379,7 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
                   ],
                   selected: {_status},
                   onSelectionChanged: (s) {
-                    _status = s.first;
-                    _reload();
+                    setState(() => _status = s.first);
                   },
                 ),
               ],
@@ -236,25 +398,23 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
           if (snap.hasError) {
             return Center(child: Text('Erreur : ${snap.error}'));
           }
-          final list = snap.data!;
+          final list = snap.data!.where(_visible).toList();
           return ListView(
             children: [
               filters,
               if (!_archives)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(side, 12, side, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Wrap(
                     spacing: 12,
                     runSpacing: 8,
                     children: [
                       FilledButton.tonalIcon(
-                        style: buttons,
                         icon: const Icon(Icons.auto_awesome),
                         label: const Text('Créer un QCM avec une IA'),
                         onPressed: () => _open('/prof/exercices/import'),
                       ),
                       FilledButton.tonalIcon(
-                        style: buttons,
                         icon: const Icon(Icons.picture_as_pdf),
                         label: const Text('Déposer un exercice PDF'),
                         onPressed: () => _open('/prof/exercices/pdf'),
@@ -273,41 +433,35 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
                     textAlign: TextAlign.center,
                   ),
                 ),
-              if (desktop && list.isNotEmpty)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(side, 18, side, 24),
-                  child: _table(list),
-                )
-              else
-                for (final e in list)
-                  ListTile(
-                    leading: Icon(
-                      e.isPdfOnly
-                          ? Icons.picture_as_pdf
-                          : e.status == ExerciseStatus.publie
-                          ? Icons.check_circle
-                          : Icons.edit_note,
-                      color: e.status == ExerciseStatus.publie
-                          ? Colors.green.shade700
-                          : Colors.orange.shade800,
-                    ),
-                    title: Text(e.title),
-                    subtitle: Text(
-                      [
-                        _chapterTitle(e.chapterId),
-                        if (e.isPdfOnly)
-                          'PDF · ${e.pageCount} page(s)'
-                        else
-                          '${e.questionCount} question(s)',
-                        ['Facile', 'Moyen', 'Difficile'][e.difficulty - 1],
-                        if (e.status == ExerciseStatus.brouillon) 'brouillon',
-                        if (!e.practice) 'évaluations seulement',
-                        if (e.source == 'ia') 'IA',
-                      ].join(' · '),
-                    ),
-                    onTap: () => _open('/prof/exercices/${e.id}'),
-                    trailing: _actions(e),
+              for (final e in list)
+                ListTile(
+                  leading: Icon(
+                    e.isPdfOnly
+                        ? Icons.picture_as_pdf
+                        : e.status == ExerciseStatus.publie
+                        ? Icons.check_circle
+                        : Icons.edit_note,
+                    color: e.status == ExerciseStatus.publie
+                        ? Colors.green.shade700
+                        : Colors.orange.shade800,
                   ),
+                  title: Text(e.title),
+                  subtitle: Text(
+                    [
+                      _chapterTitle(e.chapterId),
+                      if (e.isPdfOnly)
+                        'PDF · ${e.pageCount} page(s)'
+                      else
+                        '${e.questionCount} question(s)',
+                      ['Facile', 'Moyen', 'Difficile'][e.difficulty - 1],
+                      if (e.status == ExerciseStatus.brouillon) 'brouillon',
+                      if (!e.practice) 'évaluations seulement',
+                      if (e.source == 'ia') 'IA',
+                    ].join(' · '),
+                  ),
+                  onTap: () => _open('/prof/exercices/${e.id}'),
+                  trailing: _actions(e),
+                ),
             ],
           );
         },
@@ -321,4 +475,29 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
             ),
     );
   }
+}
+
+/// Niveau en trois traits, avec son nom.
+class _Level extends StatelessWidget {
+  const _Level(this.level);
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (var i = 1; i <= 3; i++)
+        Container(
+          width: 5,
+          height: 6.0 + 4 * i,
+          margin: const EdgeInsets.only(right: 3),
+          decoration: BoxDecoration(
+            color: i <= level ? Maquette.blue : maquetteTint,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+      const SizedBox(width: 7),
+      Flexible(child: Text(['Facile', 'Moyen', 'Difficile'][level - 1])),
+    ],
+  );
 }

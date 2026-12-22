@@ -6,12 +6,15 @@ import '../../../data/tracking_repository.dart';
 import '../../../domain/exercise.dart';
 import '../../../domain/tracking.dart';
 import '../../desktop.dart';
+import '../../desktop_widgets.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
+import '../../suivi/desktop_tracking_table.dart';
 import '../../suivi/note_style.dart';
 import '../../suivi/progress_chart.dart';
 import '../../suivi/student_progress_view.dart';
 import '../../suivi/tracking_table.dart';
 import '../../widgets/common.dart';
+import '../../widgets/maquette.dart';
 import '../../widgets/math_text.dart';
 
 /// Grille de suivi de la classe et tableau de bord du prof.
@@ -122,13 +125,58 @@ class _TrackingPageState extends State<TrackingPage> {
 
   Widget _filters(List<Chapter> chapters, TrackingGrid? g) {
     String day(DateTime d) => formatDate(d).split(" ").first;
+    final period = _period == null
+        ? 'Toute l\'année'
+        : '${day(_period!.start)} → ${day(_period!.end)}';
+    if (isDesktop(context)) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(desktopMargin, 20, desktopMargin, 0),
+        child: DesktopToolbar(
+          trailing: g == null
+              ? null
+              : ToolbarButton(
+                  icon: Icons.table_view,
+                  label: 'Copier pour un tableur',
+                  onPressed: () => _copyCsv(g),
+                ),
+          children: [
+            if (_classes.length > 1)
+              FilterMenu<String?>(
+                icon: Icons.groups,
+                width: 200,
+                value: _classId,
+                items: [for (final c in _classes) (c.id, c.name)],
+                onChanged: (v) {
+                  _classId = v;
+                  _load();
+                },
+              ),
+            FilterMenu<int?>(
+              icon: Icons.menu_book,
+              value: _chapter,
+              items: [
+                (null, 'Tous les chapitres'),
+                for (final c in chapters) (c.id, c.title),
+              ],
+              onChanged: (v) => setState(() => _chapter = v),
+            ),
+            ToolbarButton(
+              icon: Icons.date_range,
+              label: period,
+              onPressed: _pickPeriod,
+            ),
+            if (_period != null)
+              IconButton(
+                tooltip: 'Toute l\'année',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _period = null),
+              ),
+          ],
+        ),
+      );
+    }
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        isDesktop(context) ? desktopMargin : 16,
-        12,
-        16,
-        4,
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Wrap(
         spacing: 12,
         runSpacing: 8,
@@ -158,11 +206,7 @@ class _TrackingPageState extends State<TrackingPage> {
           ),
           OutlinedButton.icon(
             icon: const Icon(Icons.date_range),
-            label: Text(
-              _period == null
-                  ? 'Toute l\'année'
-                  : '${day(_period!.start)} → ${day(_period!.end)}',
-            ),
+            label: Text(period),
             onPressed: _pickPeriod,
           ),
           if (_period != null)
@@ -218,8 +262,13 @@ class _TrackingPageState extends State<TrackingPage> {
               onPressed: _load,
             ),
           ],
-          bottom: const TabBar(
-            tabs: [
+          bottom: TabBar(
+            isScrollable: isDesktop(context),
+            tabAlignment: isDesktop(context) ? TabAlignment.start : null,
+            padding: isDesktop(context)
+                ? const EdgeInsets.only(left: desktopMargin - 16)
+                : null,
+            tabs: const [
               Tab(text: 'Grille de suivi'),
               Tab(text: 'Tableau de bord'),
             ],
@@ -235,15 +284,29 @@ class _TrackingPageState extends State<TrackingPage> {
               child: TabBarView(
                 children: [
                   content(
-                    (g) => Padding(
-                      padding: EdgeInsets.all(
-                        isDesktop(context) ? desktopMargin : 16,
-                      ),
-                      child: TrackingTable(
-                        grid: g,
-                        onStudent: (s) => _openStudent(g, s),
-                      ),
-                    ),
+                    (g) => isDesktop(context)
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              desktopMargin,
+                              0,
+                              desktopMargin,
+                              16,
+                            ),
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: DesktopTrackingTable(
+                                grid: g,
+                                onStudent: (s) => _openStudent(g, s),
+                              ),
+                            ),
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: TrackingTable(
+                              grid: g,
+                              onStudent: (s) => _openStudent(g, s),
+                            ),
+                          ),
                   ),
                   content((g) => DashboardView(grid: g, repo: widget.repo)),
                 ],
@@ -381,11 +444,32 @@ class _DashboardViewState extends State<DashboardView> {
     ];
     if (isDesktop(context)) {
       return ListView(
-        padding: const EdgeInsets.all(desktopMargin),
+        padding: const EdgeInsets.fromLTRB(
+          desktopMargin,
+          0,
+          desktopMargin,
+          desktopMargin,
+        ),
         children: [
-          figures,
-          const SizedBox(height: 24),
-          TwoColumns(left: averages, right: questions),
+          EvenRow(
+            children: [
+              FigureTile(
+                label: 'Moyenne de la classe',
+                value: avg == null ? '—' : formatNote(avg),
+                suffix: avg == null ? '' : '/ 20',
+              ),
+              FigureTile(label: 'Élèves sous 10 de moyenne', value: '$below'),
+              FigureTile(
+                label: 'Évaluations',
+                value: '${g.evaluations.length}',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TwoColumns(
+            left: [DesktopPanel(children: averages)],
+            right: [DesktopPanel(children: questions)],
+          ),
         ],
       );
     }

@@ -114,3 +114,36 @@ bool isWebAttempt(List<Incident> incidents) =>
 /// Incidents réels, sans la marque « version web ».
 List<Incident> realIncidents(List<Incident> incidents) =>
     incidents.where((i) => i.type != 'web').toList();
+
+/// Durée lisible : « 42 s », « 13 min », « 1 h 05 ».
+String dureeLisible(int seconds) {
+  if (seconds < 60) return '$seconds s';
+  final m = (seconds / 60).round();
+  if (m < 60) return '$m min';
+  return '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
+}
+
+/// Incidents regroupés par genre, sans les énumérer : « 36 sorties (35 min) », « Internet réactivé 2 fois (3 min) ».
+/// Le renvoi par le professeur n'est pas un incident de l'élève.
+List<String> incidentSummary(List<Incident> incidents) {
+  String temps(Iterable<Incident> list) {
+    final s = list.fold(0, (t, i) => t + i.seconds);
+    return s > 0 ? ' (${dureeLisible(s)})' : '';
+  }
+
+  String fois(int n) => n > 1 ? ' $n fois' : '';
+  Iterable<Incident> of(String type) => incidents.where((i) => i.type == type);
+  final sorties = of('sortie');
+  final reseau = of('reseau');
+  final verrou = of('verrouillage');
+  final reprises = of('reprise');
+  return [
+    if (sorties.isNotEmpty)
+      '${sorties.length} sortie${sorties.length > 1 ? 's' : ''}'
+          '${temps(sorties)}',
+    if (reseau.isNotEmpty)
+      'Internet réactivé${fois(reseau.length)}${temps(reseau)}',
+    if (verrou.isNotEmpty) 'Verrouillage désactivé${fois(verrou.length)}',
+    if (reprises.isNotEmpty) 'Épreuve rouverte${fois(reprises.length)}',
+  ];
+}

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/tracking.dart';
-import '../desktop.dart';
 import '../eleve/evaluations/evaluations_section.dart' show formatDate;
 import 'note_style.dart';
 
@@ -15,32 +14,23 @@ class TrackingTable extends StatelessWidget {
 
   static const _rowH = 44.0;
   static const _headH = 64.0;
-  static const _minCellW = 92.0;
+  static const _cellW = 92.0;
+  static const _nameW = 170.0;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      if (!isDesktop(context)) return _table(context, 170, _minCellW);
-      // Ordinateur : les colonnes s'élargissent pour occuper la fenêtre.
-      const nameW = 240.0;
-      final cellW = (box.maxWidth - nameW - 2) / (grid.evaluations.length + 1);
-      return _table(context, nameW, cellW.clamp(_minCellW, 220.0));
-    },
-  );
-
-  Widget _table(BuildContext context, double nameW, double cellW) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final line = BorderSide(color: theme.dividerColor);
     final bold = theme.textTheme.labelLarge;
 
     Widget box(
       Widget child, {
-      double? width,
+      double width = _cellW,
       double height = _rowH,
       Color? color,
       Alignment align = Alignment.center,
     }) => Container(
-      width: width ?? cellW,
+      width: width,
       height: height,
       alignment: align,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -66,7 +56,7 @@ class TrackingTable extends StatelessWidget {
       children: [
         box(
           Text('Élève', style: bold),
-          width: nameW,
+          width: _nameW,
           height: _headH,
           align: Alignment.centerLeft,
         ),
@@ -81,13 +71,13 @@ class TrackingTable extends StatelessWidget {
                   color: onStudent == null ? null : theme.colorScheme.primary,
                 ),
               ),
-              width: nameW,
+              width: _nameW,
               align: Alignment.centerLeft,
             ),
           ),
         box(
           Text('Moyenne classe', style: bold),
-          width: nameW,
+          width: _nameW,
           align: Alignment.centerLeft,
         ),
       ],

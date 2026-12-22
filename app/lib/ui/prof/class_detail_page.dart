@@ -6,9 +6,11 @@ import '../../data/models.dart';
 import '../../domain/connexion.dart';
 import '../widgets/common.dart';
 import '../desktop.dart';
+import '../desktop_widgets.dart';
 import 'connexion_eleve.dart';
 import 'credentials_sheet.dart';
 import 'student_dialogs.dart';
+import 'student_table.dart';
 
 /// Détail d'une classe : le prof y crée les comptes de ses élèves.
 class ClassDetailPage extends StatefulWidget {
@@ -210,6 +212,48 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
     }
   }
 
+  Widget _studentMenu(StudentRow s) => PopupMenuButton<String>(
+    tooltip: 'Actions',
+    onSelected: (action) =>
+        action == 'password' ? _resetPassword(s) : _remove(s),
+    itemBuilder: (_) => const [
+      PopupMenuItem(
+        value: 'password',
+        child: Text('Nouveau mot de passe provisoire'),
+      ),
+      PopupMenuItem(value: 'remove', child: Text('Retirer de la classe')),
+    ],
+  );
+
+  List<Widget> _desktopStudents(DateTime now) => [
+    const SizedBox(height: 16),
+    DesktopToolbar(
+      trailing: ToolbarButton(
+        icon: Icons.key,
+        label: 'Nouveaux mots de passe',
+        onPressed: () => _resetPasswords(_students),
+      ),
+      children: [
+        FiltresConnexion(
+          students: _students,
+          now: now,
+          filtre: _filtre,
+          onFiltre: (f) => setState(() => _filtre = f),
+        ),
+      ],
+    ),
+    StudentTable(
+      students: [
+        for (final s in _students)
+          if (correspond(s, _filtre, now)) s,
+      ],
+      now: now,
+      actions: _studentMenu,
+    ),
+    const SizedBox(height: 10),
+    NoteConnexion(misAJour: _loadedAt),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final c = _class;
@@ -227,20 +271,7 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                 ? Identifiant.formatPhone(s.phone!)
                 : (s.email ?? ''),
           ),
-          trailing: PopupMenuButton<String>(
-            onSelected: (action) =>
-                action == 'password' ? _resetPassword(s) : _remove(s),
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'password',
-                child: Text('Nouveau mot de passe provisoire'),
-              ),
-              PopupMenuItem(
-                value: 'remove',
-                child: Text('Retirer de la classe'),
-              ),
-            ],
-          ),
+          trailing: _studentMenu(s),
         ),
     ];
     return Scaffold(
@@ -305,7 +336,8 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                 padding: EdgeInsets.all(desktop ? desktopMargin : 16),
                 children: [
                   Text(
-                    '${_students.length} élève(s) · ${c.schoolYear}',
+                    '${desktop ? compte(_students.length, 'élève') : '${_students.length} élève(s)'}'
+                    ' · ${c.schoolYear}',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   if (_withoutClass.isNotEmpty)
@@ -327,7 +359,7 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                         isThreeLine: true,
                       ),
                     ),
-                  if (_students.isNotEmpty)
+                  if (_students.isNotEmpty && !desktop)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
@@ -347,7 +379,7 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                         'SMS ou e-mail.',
                       ),
                     ),
-                  if (_students.isNotEmpty)
+                  if (_students.isNotEmpty && !desktop)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: ResumeConnexion(
@@ -358,10 +390,10 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                         misAJour: _loadedAt,
                       ),
                     ),
-                  if (desktop)
-                    CardGrid(minWidth: 400, sameHeight: false, children: tiles)
-                  else
-                    ...tiles,
+                  if (!desktop)
+                    ...tiles
+                  else if (_students.isNotEmpty)
+                    ..._desktopStudents(now),
                 ],
               ),
             ),
