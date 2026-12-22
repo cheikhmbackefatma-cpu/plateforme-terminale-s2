@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../domain/bac_paper.dart';
+import '../domain/parallel.dart';
 import 'local/local_store.dart';
 
 /// La base n'a pas encore la mise à jour SQL de BacSen (migration 11).
@@ -153,8 +154,7 @@ class BacRepository {
   ) async {
     // Nom sans dossier : il sert aussi de clé de stockage sur l'appareil.
     final id = const Uuid().v4();
-    final paths = <String>[];
-    for (final (i, bytes) in pages.indexed) {
+    return mapParallel(pages, parallelUploads, (i, bytes) async {
       final path = '$id-$kind-${i + 1}.jpg';
       await _client.storage
           .from(bucket)
@@ -164,10 +164,9 @@ class BacRepository {
             fileOptions: const FileOptions(contentType: 'image/jpeg'),
           );
       sent.add(path);
-      paths.add(path);
       _memory[path] = bytes;
-    }
-    return paths;
+      return path;
+    });
   }
 
   Future<void> delete(BacPaper p) async {

@@ -125,12 +125,7 @@ class _PdfExercisePageState extends State<PdfExercisePage> {
     }
     setState(() => _busy = true);
     try {
-      final images = <String>[];
-      for (final (i, page) in _pages.indexed) {
-        images.add(
-          await widget.repo.uploadImage(page, '$_fileName-page${i + 1}.jpg'),
-        );
-      }
+      final images = await widget.repo.uploadPages(_pages, _fileName!);
       await widget.repo.save(
         Exercise(
           chapterId: _chapterId!,

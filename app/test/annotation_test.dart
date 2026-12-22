@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plateforme_s2/domain/annotation.dart';
-import 'package:plateforme_s2/domain/pdf_pages.dart';
+import 'package:plateforme_s2/domain/page_jpeg.dart';
 
 void main() {
   test('la gomme touche un trait proche, pas un trait lointain', () {

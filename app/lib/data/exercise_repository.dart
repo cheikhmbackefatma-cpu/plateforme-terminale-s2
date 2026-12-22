@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/exercise.dart';
+import '../domain/parallel.dart';
 
 class ExerciseSummary {
   const ExerciseSummary({
@@ -115,6 +116,14 @@ class ExerciseRepository {
 
   Future<void> delete(String id) =>
       _client.from('exercises').delete().eq('id', id);
+
+  /// Envoie les pages d'un énoncé, plusieurs à la fois ; chemins dans l'ordre.
+  Future<List<String>> uploadPages(List<Uint8List> pages, String name) =>
+      mapParallel(
+        pages,
+        parallelUploads,
+        (i, page) => uploadImage(page, '$name-page${i + 1}.jpg'),
+      );
 
   Future<String> uploadImage(Uint8List bytes, String fileName) async {
     final ext = fileName.split('.').last.toLowerCase();

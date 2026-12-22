@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
 import '../../../domain/annotation.dart';
-import '../../../domain/pdf_pages.dart';
+import '../../../domain/page_jpeg.dart';
 import '../../widgets/common.dart';
 
 enum _Tool { crayon, surligneur, gomme, deplacer }
