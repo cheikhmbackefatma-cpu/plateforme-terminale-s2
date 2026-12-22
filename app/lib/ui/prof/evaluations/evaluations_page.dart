@@ -42,23 +42,35 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
           tooltip: 'Autres actions',
           onSelected: (action) => action(),
           itemBuilder: (_) => [
-            PopupMenuItem(
-              value: () => prevenirSurWhatsApp(context, e),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.chat, color: Maquette.blue, size: 20),
-                  SizedBox(width: 10),
-                  Text(
-                    'Prévenir sur WhatsApp',
-                    style: TextStyle(
-                      color: Maquette.blue,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+            for (final (icon, label, action) in [
+              (
+                Icons.chat,
+                'Prévenir sur WhatsApp',
+                () => prevenirSurWhatsApp(context, e),
               ),
-            ),
+              (
+                Icons.key,
+                'Envoyer la clé sur WhatsApp',
+                () => envoyerCleSurWhatsApp(context, widget.repo, e),
+              ),
+            ])
+              PopupMenuItem(
+                value: action,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, color: Maquette.blue, size: 20),
+                    const SizedBox(width: 10),
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        color: Maquette.blue,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
     ],

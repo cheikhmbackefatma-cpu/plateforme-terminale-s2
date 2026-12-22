@@ -209,7 +209,8 @@ class _EvaluationEditorPageState extends State<EvaluationEditorPage> {
                     const SizedBox(height: 12),
                     const Text(
                       'Prévenez la classe : le message WhatsApp est déjà '
-                      'écrit, sans la clé. Vous choisissez le groupe.',
+                      'écrit, sans la clé. Au début de l\'épreuve, envoyez la '
+                      'clé depuis la liste des évaluations (menu ⋮).',
                     ),
                   ],
                 ],

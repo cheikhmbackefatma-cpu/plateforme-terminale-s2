@@ -41,6 +41,13 @@ class EvalsPublication extends FauxEvals {
   );
 
   @override
+  Future<List<EvaluationInfo>> listAll() async => [
+    EvaluationInfo.fromJson({
+      ...current.toJson(),
+      'published_at': now.toIso8601String(),
+    }),
+  ];
+  @override
   Future<EvaluationInfo> get(String id) async => current;
   @override
   Future<String?> accessCode(String id) async => cle;
@@ -110,6 +117,20 @@ void main() {
       expect(m, contains('une épreuve blanche de maths'));
       expect(m, contains('Durée : 4 h\n'));
     });
+  });
+
+  test('message de la clé', () {
+    expect(
+      messageCle(devoir(), 'k7m3-px9a'),
+      'BacEnPoche, Devoir n°4 – Suites & limites\n'
+      'Clé d\'accès : $cle\n'
+      '\n'
+      '1. Vérifiez que le sujet est téléchargé.\n'
+      '2. Notez la clé, puis coupez internet (mode avion).\n'
+      '3. Dans l\'application, touchez « Commencer » et saisissez la clé.\n'
+      '\n'
+      'Durée : 1 h 30. Fermeture : lundi 1er février à 18h05.',
+    );
   });
 
   final client = SupabaseClient('http://localhost', 'test');
@@ -199,6 +220,45 @@ void main() {
           opened.single.queryParameters['text'],
           contains('Devoir n°3 – Suites'),
         );
+        expect(tester.takeException(), isNull);
+      });
+
+      Future<void> sendKey(WidgetTester tester) async {
+        await tester.tap(find.byTooltip('Autres actions'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Envoyer la clé sur WhatsApp'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('clé : un seul geste pendant l\'épreuve', (tester) async {
+        final before = evals.current;
+        addTearDown(() => evals.current = before);
+        evals.current = devoir(
+          opens: now.subtract(const Duration(hours: 1)),
+          closes: now.add(const Duration(hours: 3)),
+        );
+        await show(tester, EvaluationsPage(repo: evals));
+        await sendKey(tester);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          opened.single.queryParameters['text'],
+          contains('Clé d\'accès : $cle'),
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('clé : confirmation avant l\'ouverture', (tester) async {
+        await show(tester, EvaluationsPage(repo: evals));
+        await sendKey(tester);
+        expect(find.textContaining('pas encore ouverte'), findsOneWidget);
+        await tester.tap(find.text('Attendre'));
+        await tester.pumpAndSettle();
+        expect(opened, isEmpty);
+
+        await sendKey(tester);
+        await tester.tap(find.text('Envoyer quand même'));
+        await tester.pumpAndSettle();
+        expect(opened, hasLength(1));
         expect(tester.takeException(), isNull);
       });
     });
