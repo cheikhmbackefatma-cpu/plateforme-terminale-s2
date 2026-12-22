@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/class_repository.dart';
 import '../../data/models.dart';
 import '../../domain/connexion.dart';
+import '../desktop.dart';
 import 'connexion_eleve.dart';
 
 /// Espace réservé à la connectivité : qui est en ligne maintenant, qui est
@@ -144,7 +145,7 @@ class _ConnectivityPageState extends State<ConnectivityPage> {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(isDesktop(context) ? desktopMargin : 16),
         children: [
           if (classes.length > 1)
             Padding(
@@ -263,7 +264,9 @@ class _Section extends StatelessWidget {
       title: Text('$title ($count)'),
       initiallyExpanded: initiallyExpanded,
       tilePadding: EdgeInsets.zero,
-      children: children.isEmpty && empty != null
+      children: isDesktop(context) && children.isNotEmpty
+          ? [CardGrid(minWidth: 400, sameHeight: false, children: children)]
+          : children.isEmpty && empty != null
           ? [Padding(padding: const EdgeInsets.all(8), child: Text(empty!))]
           : children,
     );

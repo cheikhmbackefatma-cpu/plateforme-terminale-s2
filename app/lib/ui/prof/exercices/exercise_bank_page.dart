@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/exercise_repository.dart';
 import '../../../domain/exercise.dart';
+import '../../desktop.dart';
 import '../../widgets/common.dart';
 
 /// Banque d'exercices du prof, filtrée par chapitre et par statut.
@@ -84,17 +85,86 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
     _reload();
   }
 
+  Widget _actions(ExerciseSummary e) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: e.archived
+            ? 'Remettre dans la banque'
+            : 'Archiver (exercice déjà traité)',
+        icon: Icon(e.archived ? Icons.unarchive : Icons.archive_outlined),
+        onPressed: () => _setArchived(e, !e.archived),
+      ),
+      IconButton(
+        tooltip: 'Supprimer',
+        icon: const Icon(Icons.delete_outline),
+        onPressed: () => _delete(e),
+      ),
+    ],
+  );
+
+  Widget _table(List<ExerciseSummary> list) => DesktopTable(
+    columns: const [
+      ('Exercice', 6),
+      ('Chapitre', 4),
+      ('Contenu', 3),
+      ('Niveau', 2),
+      ('État', 2),
+    ],
+    rows: [
+      for (final e in list)
+        (
+          onTap: () => _open('/prof/exercices/${e.id}'),
+          cells: [
+            Text(
+              e.title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            Text(_chapterTitle(e.chapterId)),
+            Text(
+              [
+                e.isPdfOnly
+                    ? 'PDF · ${e.pageCount} page(s)'
+                    : '${e.questionCount} question(s)',
+                if (e.source == 'ia') 'IA',
+                if (!e.practice) 'évaluations seulement',
+              ].join(' · '),
+            ),
+            Text(['Facile', 'Moyen', 'Difficile'][e.difficulty - 1]),
+            e.status == ExerciseStatus.publie
+                ? const StatusTag.ok('Publié')
+                : const StatusTag.todo('Brouillon'),
+            Align(alignment: Alignment.centerRight, child: _actions(e)),
+          ],
+        ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
+    final desktop = isDesktop(context);
+    final side = desktop ? desktopMargin : 16.0;
+    // Ordinateur : boutons côte à côte, à la largeur de leur texte.
+    final buttons = desktop
+        ? FilledButton.styleFrom(minimumSize: const Size(0, 44))
+        : null;
     return Scaffold(
       appBar: AppBar(
         title: Text(_archives ? 'Exercices archivés' : 'Banque d\'exercices'),
+        actions: [
+          if (desktop && !_archives)
+            HeaderButton(
+              icon: Icons.add,
+              label: 'Nouvel exercice',
+              onPressed: () => _open('/prof/exercices/nouveau'),
+            ),
+        ],
       ),
       body: FutureBuilder<List<ExerciseSummary>>(
         future: _future,
         builder: (context, snap) {
           final filters = Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: EdgeInsets.fromLTRB(side, 16, side, 0),
             child: Wrap(
               spacing: 12,
               runSpacing: 8,
@@ -172,17 +242,19 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
               filters,
               if (!_archives)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  padding: EdgeInsets.fromLTRB(side, 12, side, 0),
                   child: Wrap(
                     spacing: 12,
                     runSpacing: 8,
                     children: [
                       FilledButton.tonalIcon(
+                        style: buttons,
                         icon: const Icon(Icons.auto_awesome),
                         label: const Text('Créer un QCM avec une IA'),
                         onPressed: () => _open('/prof/exercices/import'),
                       ),
                       FilledButton.tonalIcon(
+                        style: buttons,
                         icon: const Icon(Icons.picture_as_pdf),
                         label: const Text('Déposer un exercice PDF'),
                         onPressed: () => _open('/prof/exercices/pdf'),
@@ -201,58 +273,46 @@ class _ExerciseBankPageState extends State<ExerciseBankPage> {
                     textAlign: TextAlign.center,
                   ),
                 ),
-              for (final e in list)
-                ListTile(
-                  leading: Icon(
-                    e.isPdfOnly
-                        ? Icons.picture_as_pdf
-                        : e.status == ExerciseStatus.publie
-                        ? Icons.check_circle
-                        : Icons.edit_note,
-                    color: e.status == ExerciseStatus.publie
-                        ? Colors.green.shade700
-                        : Colors.orange.shade800,
+              if (desktop && list.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(side, 18, side, 24),
+                  child: _table(list),
+                )
+              else
+                for (final e in list)
+                  ListTile(
+                    leading: Icon(
+                      e.isPdfOnly
+                          ? Icons.picture_as_pdf
+                          : e.status == ExerciseStatus.publie
+                          ? Icons.check_circle
+                          : Icons.edit_note,
+                      color: e.status == ExerciseStatus.publie
+                          ? Colors.green.shade700
+                          : Colors.orange.shade800,
+                    ),
+                    title: Text(e.title),
+                    subtitle: Text(
+                      [
+                        _chapterTitle(e.chapterId),
+                        if (e.isPdfOnly)
+                          'PDF · ${e.pageCount} page(s)'
+                        else
+                          '${e.questionCount} question(s)',
+                        ['Facile', 'Moyen', 'Difficile'][e.difficulty - 1],
+                        if (e.status == ExerciseStatus.brouillon) 'brouillon',
+                        if (!e.practice) 'évaluations seulement',
+                        if (e.source == 'ia') 'IA',
+                      ].join(' · '),
+                    ),
+                    onTap: () => _open('/prof/exercices/${e.id}'),
+                    trailing: _actions(e),
                   ),
-                  title: Text(e.title),
-                  subtitle: Text(
-                    [
-                      _chapterTitle(e.chapterId),
-                      if (e.isPdfOnly)
-                        'PDF · ${e.pageCount} page(s)'
-                      else
-                        '${e.questionCount} question(s)',
-                      ['Facile', 'Moyen', 'Difficile'][e.difficulty - 1],
-                      if (e.status == ExerciseStatus.brouillon) 'brouillon',
-                      if (!e.practice) 'évaluations seulement',
-                      if (e.source == 'ia') 'IA',
-                    ].join(' · '),
-                  ),
-                  onTap: () => _open('/prof/exercices/${e.id}'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: e.archived
-                            ? 'Remettre dans la banque'
-                            : 'Archiver (exercice déjà traité)',
-                        icon: Icon(
-                          e.archived ? Icons.unarchive : Icons.archive_outlined,
-                        ),
-                        onPressed: () => _setArchived(e, !e.archived),
-                      ),
-                      IconButton(
-                        tooltip: 'Supprimer',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _delete(e),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           );
         },
       ),
-      floatingActionButton: _archives
+      floatingActionButton: _archives || desktop
           ? null
           : FloatingActionButton.extended(
               icon: const Icon(Icons.add),

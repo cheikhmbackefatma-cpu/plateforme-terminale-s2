@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/tracking_repository.dart';
 import '../../domain/tracking.dart';
+import '../desktop.dart';
 import '../suivi/student_progress_view.dart';
 
 /// « Mon suivi » : la ligne de l'élève dans la grille et sa courbe.
@@ -46,7 +47,9 @@ class MyProgressPage extends StatelessWidget {
           );
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+              constraints: BoxConstraints(
+                maxWidth: isDesktop(context) ? desktopWidth : 760,
+              ),
               child: StudentProgressView(
                 grid: grid,
                 student: d.students.first,

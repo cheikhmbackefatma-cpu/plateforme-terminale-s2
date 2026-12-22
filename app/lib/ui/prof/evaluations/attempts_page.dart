@@ -5,6 +5,7 @@ import '../../../data/evaluation_repository.dart';
 import '../../../domain/exam_guard.dart';
 import '../../../domain/paper.dart';
 import '../../widgets/common.dart';
+import '../../desktop.dart';
 import '../../widgets/maquette.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 
@@ -116,7 +117,10 @@ class _AttemptsPageState extends State<AttemptsPage> {
                     .toStringAsFixed(2)
                     .replaceAll('.', ',');
           return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop(context) ? desktopMargin : 16,
+              vertical: 12,
+            ),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),

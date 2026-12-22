@@ -5,6 +5,7 @@ import '../../../data/models.dart';
 import '../../../data/tracking_repository.dart';
 import '../../../domain/exercise.dart';
 import '../../../domain/tracking.dart';
+import '../../desktop.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 import '../../suivi/note_style.dart';
 import '../../suivi/progress_chart.dart';
@@ -108,7 +109,9 @@ class _TrackingPageState extends State<TrackingPage> {
           appBar: AppBar(title: Text(s.name)),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
+              constraints: BoxConstraints(
+                maxWidth: isDesktop(context) ? desktopWidth : 860,
+              ),
               child: StudentProgressView(grid: g, student: s),
             ),
           ),
@@ -120,7 +123,12 @@ class _TrackingPageState extends State<TrackingPage> {
   Widget _filters(List<Chapter> chapters, TrackingGrid? g) {
     String day(DateTime d) => formatDate(d).split(" ").first;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: EdgeInsets.fromLTRB(
+        isDesktop(context) ? desktopMargin : 16,
+        12,
+        16,
+        4,
+      ),
       child: Wrap(
         spacing: 12,
         runSpacing: 8,
@@ -218,6 +226,9 @@ class _TrackingPageState extends State<TrackingPage> {
           ),
         ),
         body: Column(
+          crossAxisAlignment: isDesktop(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             _filters(_data?.chapters ?? const [], g),
             Expanded(
@@ -225,7 +236,9 @@ class _TrackingPageState extends State<TrackingPage> {
                 children: [
                   content(
                     (g) => Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(
+                        isDesktop(context) ? desktopMargin : 16,
+                      ),
                       child: TrackingTable(
                         grid: g,
                         onStudent: (s) => _openStudent(g, s),
@@ -285,91 +298,108 @@ class _DashboardViewState extends State<DashboardView> {
     final below = g.students
         .where((s) => (g.studentAverage(s.id) ?? 20) < 10)
         .length;
+    final figures = Wrap(
+      spacing: 40,
+      runSpacing: 12,
+      children: [
+        _figure(
+          context,
+          'Moyenne de la classe',
+          avg == null ? '—' : '${formatNote(avg)} / 20',
+        ),
+        _figure(context, 'Élèves sous 10 de moyenne', '$below'),
+        _figure(context, 'Évaluations', '${g.evaluations.length}'),
+      ],
+    );
+    final averages = <Widget>[
+      Text(
+        'Moyenne de la classe par évaluation',
+        style: theme.textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8),
+      ProgressChart(
+        noteLabel: 'Moyenne de la classe',
+        showAverage: false,
+        points: [
+          for (final e in g.evaluations)
+            if (g.evaluationAverage(e.id) case final a?)
+              (title: e.title, date: e.date, note: a, average: null),
+        ],
+      ),
+    ];
+    final questions = <Widget>[
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Réussite par question',
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          DropdownButton<String>(
+            value: _evaluationId,
+            items: [
+              for (final e in g.evaluations.reversed)
+                DropdownMenuItem(value: e.id, child: Text(e.title)),
+            ],
+            onChanged: (v) => setState(() => _select(v!)),
+          ),
+        ],
+      ),
+      FutureBuilder<List<QuestionStat>>(
+        future: _stats,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (snap.hasError) return Text('Erreur : ${snap.error}');
+          final stats = snap.data!;
+          if (stats.isEmpty || stats.first.attempts == 0) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Aucune copie reçue pour cette évaluation.'),
+            );
+          }
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  '${stats.first.attempts} copie(s). Les questions les moins '
+                  'réussies sont à reprendre en classe.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              for (final s in stats) _QuestionBar(stat: s),
+            ],
+          );
+        },
+      ),
+    ];
+    if (isDesktop(context)) {
+      return ListView(
+        padding: const EdgeInsets.all(desktopMargin),
+        children: [
+          figures,
+          const SizedBox(height: 24),
+          TwoColumns(left: averages, right: questions),
+        ],
+      );
+    }
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 900),
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Wrap(
-              spacing: 40,
-              runSpacing: 12,
-              children: [
-                _figure(
-                  context,
-                  'Moyenne de la classe',
-                  avg == null ? '—' : '${formatNote(avg)} / 20',
-                ),
-                _figure(context, 'Élèves sous 10 de moyenne', '$below'),
-                _figure(context, 'Évaluations', '${g.evaluations.length}'),
-              ],
-            ),
+            figures,
             const SizedBox(height: 24),
-            Text(
-              'Moyenne de la classe par évaluation',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            ProgressChart(
-              noteLabel: 'Moyenne de la classe',
-              showAverage: false,
-              points: [
-                for (final e in g.evaluations)
-                  if (g.evaluationAverage(e.id) case final a?)
-                    (title: e.title, date: e.date, note: a, average: null),
-              ],
-            ),
+            ...averages,
             const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Réussite par question',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                DropdownButton<String>(
-                  value: _evaluationId,
-                  items: [
-                    for (final e in g.evaluations.reversed)
-                      DropdownMenuItem(value: e.id, child: Text(e.title)),
-                  ],
-                  onChanged: (v) => setState(() => _select(v!)),
-                ),
-              ],
-            ),
-            FutureBuilder<List<QuestionStat>>(
-              future: _stats,
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                if (snap.hasError) return Text('Erreur : ${snap.error}');
-                final stats = snap.data!;
-                if (stats.isEmpty || stats.first.attempts == 0) {
-                  return const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Aucune copie reçue pour cette évaluation.'),
-                  );
-                }
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        '${stats.first.attempts} copie(s). Les questions les moins '
-                        'réussies sont à reprendre en classe.',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                    for (final s in stats) _QuestionBar(stat: s),
-                  ],
-                );
-              },
-            ),
+            ...questions,
           ],
         ),
       ),

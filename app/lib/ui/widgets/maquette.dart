@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
+
+import '../desktop.dart';
 
 /// Couleurs de la maquette « renvoi et relecture »
 /// (maquettes/renvoi-et-relecture.png), relevées au pixel près.
@@ -329,7 +333,16 @@ class EvenRow extends StatelessWidget {
 /// Colonne d'écran : marges, largeur limitée sur ordinateur, tirer pour
 /// actualiser.
 class MaquettePage extends StatelessWidget {
-  const MaquettePage({super.key, required this.children, this.onRefresh});
+  const MaquettePage({
+    super.key,
+    required this.children,
+    this.onRefresh,
+    this.wide = false,
+  });
+
+  /// Écran d'ordinateur en colonnes : toute la largeur, au lieu d'une seule
+  /// colonne centrée.
+  final bool wide;
 
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
@@ -338,10 +351,14 @@ class MaquettePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = LayoutBuilder(
       builder: (context, box) {
-        final side = box.maxWidth > 792 ? (box.maxWidth - 760) / 2 : 16.0;
+        final side = wide
+            ? math.max(desktopMargin, (box.maxWidth - desktopWidth) / 2)
+            : box.maxWidth > 792
+            ? (box.maxWidth - 760) / 2
+            : 16.0;
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(side, 14, side, 20),
+          padding: EdgeInsets.fromLTRB(side, wide ? 24 : 14, side, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: children,
@@ -369,11 +386,7 @@ class TwoLineTitle extends StatelessWidget {
       if (subtitle.isNotEmpty)
         Text(
           subtitle,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.normal,
-            color: Colors.white,
-          ),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal),
         ),
     ],
   );

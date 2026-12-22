@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/exercise_repository.dart';
 import '../../../domain/exercise.dart';
 import '../../../domain/grading.dart';
+import '../../desktop.dart';
+import '../../widgets/maquette.dart';
 import '../../widgets/math_text.dart';
 import '../../widgets/question_input.dart';
 import '../../widgets/page_viewer.dart';
@@ -25,6 +27,79 @@ class _PracticeHomePageState extends State<PracticeHomePage> {
     return (chapters, exercises);
   }();
 
+  /// Ordinateur : chapitre choisi à gauche, le premier par défaut.
+  int? _chapterId;
+
+  static String _details(ExerciseSummary e) =>
+      '${e.isPdfOnly ? 'PDF · ${e.pageCount} page(s)' : '${e.questionCount} question(s)'} · '
+      '${['Facile', 'Moyen', 'Difficile'][e.difficulty - 1]}';
+
+  /// Ordinateur : les chapitres à gauche, leurs exercices à droite.
+  Widget _desktop(List<Chapter> chapters, List<ExerciseSummary> exercises) {
+    final shown = [
+      for (final c in chapters)
+        if (exercises.any((e) => e.chapterId == c.id)) c,
+    ];
+    if (shown.isEmpty) {
+      return const Center(child: Text('Aucun exercice publié pour le moment.'));
+    }
+    final current =
+        shown.where((c) => c.id == _chapterId).firstOrNull ?? shown.first;
+    List<ExerciseSummary> of(Chapter c) =>
+        exercises.where((e) => e.chapterId == c.id).toList();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 320,
+          child: Material(
+            color: Maquette.greyBg,
+            child: ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                for (final c in shown)
+                  ListTile(
+                    selected: c.id == current.id,
+                    selectedTileColor: maquetteTint,
+                    selectedColor: maquetteTintText,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    leading: const Icon(Icons.menu_book),
+                    title: Text(c.title),
+                    subtitle: Text('${of(c).length} exercice(s)'),
+                    onTap: () => setState(() => _chapterId = c.id),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: MaquettePage(
+            wide: true,
+            children: [
+              SectionTitle(current.title),
+              CardGrid(
+                minWidth: 300,
+                children: [
+                  for (final e in of(current))
+                    InfoCard(
+                      icon: e.isPdfOnly
+                          ? Icons.picture_as_pdf
+                          : Icons.play_circle_outline,
+                      title: e.title,
+                      subtitle: _details(e),
+                      onTap: () => context.push('/eleve/exercice/${e.id}'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -41,6 +116,7 @@ class _PracticeHomePageState extends State<PracticeHomePage> {
             );
           }
           final (chapters, exercises) = snap.data!;
+          if (isDesktop(context)) return _desktop(chapters, exercises);
           return ListView(
             children: [
               for (final c in chapters)
@@ -60,10 +136,7 @@ class _PracticeHomePageState extends State<PracticeHomePage> {
                           leading: e.isPdfOnly
                               ? const Icon(Icons.picture_as_pdf)
                               : null,
-                          subtitle: Text(
-                            '${e.isPdfOnly ? 'PDF · ${e.pageCount} page(s)' : '${e.questionCount} question(s)'} · '
-                            '${['Facile', 'Moyen', 'Difficile'][e.difficulty - 1]}',
-                          ),
+                          subtitle: Text(_details(e)),
                           trailing: Icon(
                             e.isPdfOnly ? Icons.open_in_full : Icons.play_arrow,
                           ),

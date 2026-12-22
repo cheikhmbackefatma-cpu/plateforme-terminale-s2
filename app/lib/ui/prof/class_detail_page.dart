@@ -5,6 +5,7 @@ import '../../data/class_repository.dart';
 import '../../data/models.dart';
 import '../../domain/connexion.dart';
 import '../widgets/common.dart';
+import '../desktop.dart';
 import 'connexion_eleve.dart';
 import 'credentials_sheet.dart';
 import 'student_dialogs.dart';
@@ -213,6 +214,35 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
   Widget build(BuildContext context) {
     final c = _class;
     final now = DateTime.now();
+    final desktop = isDesktop(context);
+    final tiles = [
+      for (final s in _students.where((s) => correspond(s, _filtre, now)))
+        ListTile(
+          leading: AvatarConnexion(student: s, now: now),
+          title: Text(s.fullName),
+          subtitle: DetailsConnexion(
+            student: s,
+            now: now,
+            premiereLigne: s.phone != null
+                ? Identifiant.formatPhone(s.phone!)
+                : (s.email ?? ''),
+          ),
+          trailing: PopupMenuButton<String>(
+            onSelected: (action) =>
+                action == 'password' ? _resetPassword(s) : _remove(s),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'password',
+                child: Text('Nouveau mot de passe provisoire'),
+              ),
+              PopupMenuItem(
+                value: 'remove',
+                child: Text('Retirer de la classe'),
+              ),
+            ],
+          ),
+        ),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: Text(c?.name ?? 'Classe'),
@@ -257,6 +287,12 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                 ),
               ],
             ),
+          if (c != null && desktop)
+            HeaderButton(
+              icon: Icons.person_add,
+              label: 'Ajouter un élève',
+              onPressed: _addOne,
+            ),
         ],
       ),
       body: _loading && c == null
@@ -266,7 +302,7 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(desktop ? desktopMargin : 16),
                 children: [
                   Text(
                     '${_students.length} élève(s) · ${c.schoolYear}',
@@ -322,39 +358,14 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                         misAJour: _loadedAt,
                       ),
                     ),
-                  for (final s in _students.where(
-                    (s) => correspond(s, _filtre, now),
-                  ))
-                    ListTile(
-                      leading: AvatarConnexion(student: s, now: now),
-                      title: Text(s.fullName),
-                      subtitle: DetailsConnexion(
-                        student: s,
-                        now: now,
-                        premiereLigne: s.phone != null
-                            ? Identifiant.formatPhone(s.phone!)
-                            : (s.email ?? ''),
-                      ),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (action) => action == 'password'
-                            ? _resetPassword(s)
-                            : _remove(s),
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: 'password',
-                            child: Text('Nouveau mot de passe provisoire'),
-                          ),
-                          PopupMenuItem(
-                            value: 'remove',
-                            child: Text('Retirer de la classe'),
-                          ),
-                        ],
-                      ),
-                    ),
+                  if (desktop)
+                    CardGrid(minWidth: 400, sameHeight: false, children: tiles)
+                  else
+                    ...tiles,
                 ],
               ),
             ),
-      floatingActionButton: c == null
+      floatingActionButton: c == null || desktop
           ? null
           : FloatingActionButton.extended(
               icon: const Icon(Icons.person_add),

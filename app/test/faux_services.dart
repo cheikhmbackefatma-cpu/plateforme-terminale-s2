@@ -43,6 +43,9 @@ Future<void> loadRealFonts() async {
     }
     await loader.load();
   }
+  await (FontLoader(
+    'BacEnPoche',
+  )..addFont(rootBundle.load('assets/marque/BacEnPoche-Bold.ttf'))).load();
 }
 
 class FauxAuth extends AuthRepository {
@@ -92,6 +95,9 @@ class FauxClasses extends ClassRepository {
       ),
     ];
   }
+
+  @override
+  Future<List<StudentRow>> studentsWithoutClass() async => const [];
 
   @override
   Future<List<StudentRow>> students({String? classId}) async => [
@@ -191,6 +197,9 @@ class FauxEvals extends EvaluationRepository {
   Future<List<AttemptRow>> attempts({String? evaluationId}) async =>
       allAttempts.where((a) => prof || a.studentId == 's3').toList();
   @override
+  Future<EvaluationInfo> get(String id) async =>
+      evaluations.firstWhere((e) => e.id == id);
+  @override
   Future<Set<String>> openReopens() async => {'p3'};
   @override
   Future<(List<EvaluationInfo>, bool)> studentList() async => (
@@ -264,6 +273,23 @@ class FauxSuivi extends TrackingRepository {
         ),
     ],
   );
+  @override
+  Future<List<QuestionStat>> questionStats(String evaluationId) async => [
+    for (final (i, (prompt, ok)) in const [
+      ('Limite de la suite en +∞', 4),
+      ('Raison de la suite géométrique', 3),
+      ('Sens de variation', 1),
+    ].indexed)
+      QuestionStat.fromJson({
+        'question_id': 'q$i',
+        'q_position': i + 1,
+        'points': 1,
+        'prompt': prompt,
+        'attempts': 4,
+        'answered': 4,
+        'correct': ok,
+      }),
+  ];
   @override
   Future<TrackingData> mine(String studentId, String studentName) async =>
       TrackingData(

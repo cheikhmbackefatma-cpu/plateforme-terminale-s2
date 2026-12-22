@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/bac_repository.dart';
 import '../../domain/bac_paper.dart';
+import '../desktop.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
 import '../widgets/page_viewer.dart';
@@ -27,6 +28,9 @@ class _BacPaperPageState extends State<BacPaperPage> {
   late final Future<BacPaper?> _future = _load();
   bool _offline = false;
   bool _saving = false;
+
+  /// Ordinateur : épreuve à gauche, correction à droite.
+  bool _sideBySide = false;
 
   Future<BacPaper?> _load() async {
     final p = await widget.repo.byId(widget.id);
@@ -65,6 +69,8 @@ class _BacPaperPageState extends State<BacPaperPage> {
             ),
           );
         }
+        final canSplit = isDesktop(context) && p.hasCorrection;
+        final split = canSplit && _sideBySide;
         return DefaultTabController(
           length: 2,
           initialIndex: widget.correctionFirst ? 1 : 0,
@@ -77,14 +83,25 @@ class _BacPaperPageState extends State<BacPaperPage> {
                 '${p.session.label} · ${p.subject}',
               ),
               actions: [
+                if (canSplit)
+                  TextButton.icon(
+                    style: appBarButtonStyle(context),
+                    icon: Icon(
+                      split ? Icons.article_outlined : Icons.vertical_split,
+                    ),
+                    label: Text(
+                      split ? 'Une seule page' : 'Épreuve et correction',
+                    ),
+                    onPressed: () => setState(() => _sideBySide = !split),
+                  ),
                 if (_saving)
-                  const Padding(
-                    padding: EdgeInsets.all(14),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
                     child: SizedBox.square(
                       dimension: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: Theme.of(context).appBarTheme.foregroundColor,
                       ),
                     ),
                   )
@@ -103,44 +120,59 @@ class _BacPaperPageState extends State<BacPaperPage> {
                   ),
               ],
             ),
-            body: Column(
-              children: [
-                const Material(
-                  color: Maquette.greyBg,
-                  child: TabBar(
-                    labelColor: Maquette.blue,
-                    unselectedLabelColor: Maquette.grey,
-                    indicatorColor: Maquette.blue,
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    tabs: [
-                      Tab(text: 'Épreuve'),
-                      Tab(text: 'Correction'),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: TabBarView(
+            body: split
+                ? Row(
                     children: [
-                      _pages('Épreuve · Bac ${p.year}', p.pages),
-                      p.hasCorrection
-                          ? _pages(
-                              'Correction · Bac ${p.year}',
-                              p.correctionPages,
-                            )
-                          : const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(24),
-                                child: Text(
-                                  'La correction sera publiée plus tard.',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ),
+                      Expanded(
+                        child: _pages('Épreuve · Bac ${p.year}', p.pages),
+                      ),
+                      const VerticalDivider(width: 1),
+                      Expanded(
+                        child: _pages(
+                          'Correction · Bac ${p.year}',
+                          p.correctionPages,
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      const Material(
+                        color: Maquette.greyBg,
+                        child: TabBar(
+                          labelColor: Maquette.blue,
+                          unselectedLabelColor: Maquette.grey,
+                          indicatorColor: Maquette.blue,
+                          indicatorSize: TabBarIndicatorSize.tab,
+                          tabs: [
+                            Tab(text: 'Épreuve'),
+                            Tab(text: 'Correction'),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _pages('Épreuve · Bac ${p.year}', p.pages),
+                            p.hasCorrection
+                                ? _pages(
+                                    'Correction · Bac ${p.year}',
+                                    p.correctionPages,
+                                  )
+                                : const Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(24),
+                                      child: Text(
+                                        'La correction sera publiée plus tard.',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                ),
-              ],
-            ),
           ),
         );
       },
