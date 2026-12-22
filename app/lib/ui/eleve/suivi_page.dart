@@ -4,6 +4,7 @@ import '../../data/tracking_repository.dart';
 import '../../domain/tracking.dart';
 import '../desktop.dart';
 import '../suivi/student_progress_view.dart';
+import 'eleve_widgets.dart';
 
 /// « Mon suivi » : la ligne de l'élève dans la grille et sa courbe.
 class MyProgressPage extends StatelessWidget {
@@ -30,12 +31,10 @@ class MyProgressPage extends StatelessWidget {
           }
           if (snap.hasError) {
             return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Votre suivi s\'affiche quand vous êtes connecté à internet.',
-                  textAlign: TextAlign.center,
-                ),
+              child: EmptyState(
+                icon: Icons.cloud_off,
+                title: 'Suivi indisponible hors ligne',
+                detail: 'Votre suivi s\'affiche quand vous êtes connecté à internet.',
               ),
             );
           }

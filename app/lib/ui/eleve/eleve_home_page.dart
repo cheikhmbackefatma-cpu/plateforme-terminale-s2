@@ -9,9 +9,11 @@ import '../../domain/tracking.dart';
 import '../../platform/lockdown.dart';
 import '../../services.dart';
 import '../desktop.dart';
+import '../desktop_widgets.dart' show compte;
 import '../suivi/progress_chart.dart';
 import '../widgets/maquette.dart';
 import '../widgets/marque.dart';
+import 'eleve_widgets.dart';
 import 'evaluations/evaluations_section.dart';
 import 'evaluations/pre_exam_page.dart' show installInstructions;
 import 'sign_out.dart';
@@ -150,18 +152,16 @@ class _EleveHomePageState extends State<EleveHomePage> {
               title: 'Installez $appName sur votre iPhone',
               subtitle: installInstructions,
             ),
-          if (desktop)
+          SyncBanner(sync: s.sync),
+          if (desktop) ...[
+            _figures(profile.id),
+            evaluations,
+            _keyNotice,
             TwoColumns(
-              left: [evaluations, _keyNotice],
-              right: [
-                SyncBanner(sync: s.sync),
-                ..._progress(profile.id),
-                ..._practice(),
-                ..._myClasses(),
-              ],
-            )
-          else ...[
-            SyncBanner(sync: s.sync),
+              left: _progress(profile.id),
+              right: [..._practice(), ..._myClasses()],
+            ),
+          ] else ...[
             evaluations,
             _keyNotice,
             ..._progress(profile.id),
@@ -173,14 +173,35 @@ class _EleveHomePageState extends State<EleveHomePage> {
     );
   }
 
-  static final _keyNotice = Container(
-    margin: const EdgeInsets.only(top: 4),
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      border: Border.all(color: const Color(0xFFD5DAEA)),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: const Row(
+  /// Chiffres clés ; « — » tant qu'il n'y a pas de note. Le nombre de notes
+  /// n'est montré que sur ordinateur, où la place ne manque pas.
+  Widget _figures(String id, {bool desktop = true}) {
+    final average = _grid?.studentAverage(id);
+    final last = _grid?.curve(id).lastOrNull?.note;
+    return EvenRow(
+      children: [
+        FigureTile(
+          label: 'Ma moyenne',
+          value: average == null ? '—' : note2(average),
+          suffix: average == null ? '' : '/ 20',
+        ),
+        FigureTile(
+          label: 'Dernière note',
+          value: last == null ? '—' : note2(last),
+          suffix: last == null ? '' : '/ 20',
+        ),
+        if (desktop)
+          FigureTile(
+            label: 'Notes reçues',
+            value: '${_grid?.curve(id).length ?? '—'}',
+          ),
+      ],
+    );
+  }
+
+  static const _keyNotice = StudentCard(
+    color: Maquette.blueTint,
+    child: Row(
       children: [
         Icon(Icons.key, color: Maquette.blue),
         SizedBox(width: 12),
@@ -216,7 +237,7 @@ class _EleveHomePageState extends State<EleveHomePage> {
         links: [(label: 'Mon suivi', onTap: () => context.go('/eleve/suivi'))],
       ),
       if (curve.isEmpty)
-        InfoCard(
+        _info(
           icon: Icons.insights,
           title: _grid != null
               ? 'Aucune note pour le moment'
@@ -228,23 +249,8 @@ class _EleveHomePageState extends State<EleveHomePage> {
               : null,
         )
       else ...[
-        EvenRow(
-          children: [
-            FigureTile(
-              label: 'Ma moyenne',
-              value: note2(_grid!.studentAverage(id)!),
-              suffix: '/ 20',
-            ),
-            FigureTile(
-              label: 'Dernière note',
-              value: note2(curve.last.note),
-              suffix: '/ 20',
-            ),
-          ],
-        ),
-        NoticeBox(
-          color: Maquette.greyBg,
-          margin: const EdgeInsets.only(bottom: 10),
+        if (!isDesktop(context)) _figures(id, desktop: false),
+        StudentCard(
           child: ProgressChart(
             noteLabel: 'Mes notes',
             height: 190,
@@ -272,14 +278,14 @@ class _EleveHomePageState extends State<EleveHomePage> {
         links: [(label: 'Tous les chapitres', onTap: open)],
       ),
       for (final c in chapters.take(2))
-        InfoCard(
+        _info(
           icon: Icons.menu_book,
           title: c.title,
-          subtitle: c.count == 1 ? '1 exercice' : '${c.count} exercices',
+          subtitle: compte(c.count, 'exercice'),
           onTap: open,
         ),
       if (chapters.isEmpty)
-        InfoCard(
+        _info(
           icon: Icons.menu_book,
           title: _chapters != null
               ? 'Aucun exercice publié pour le moment'
@@ -296,17 +302,32 @@ class _EleveHomePageState extends State<EleveHomePage> {
     return [
       SectionTitle(list.length > 1 ? 'Mes classes' : 'Ma classe'),
       if (list.isEmpty)
-        const InfoCard(
+        _info(
           icon: Icons.info_outline,
           title: 'Vous n\'êtes rattaché à aucune classe.',
           subtitle: 'Votre professeur vous ajoutera à votre classe.',
         ),
       for (final c in list)
-        InfoCard(
+        _info(
           icon: Icons.groups,
           title: c.name,
           subtitle: 'Année ${c.schoolYear}',
         ),
     ];
   }
+
+  Widget _info({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    VoidCallback? onTap,
+  }) => StudentCard(
+    onTap: onTap,
+    child: CardLine(
+      leading: IconTile(icon),
+      title: title,
+      detail: subtitle,
+      trailing: onTap == null ? null : cardChevron,
+    ),
+  );
 }

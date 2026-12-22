@@ -13,9 +13,11 @@ import '../../../domain/exercise.dart';
 import '../../../platform/lockdown.dart';
 import 'paper_capture_page.dart';
 import 'review_sheet.dart';
-import '../../widgets/math_text.dart';
+import '../../desktop.dart';
+import '../../widgets/maquette.dart';
 import '../../widgets/page_viewer.dart';
 import '../../widgets/question_input.dart';
+import '../eleve_widgets.dart';
 
 /// Passage d'une évaluation, entièrement hors ligne.
 /// Chaque réponse est enregistrée aussitôt sur l'appareil. L'écran est verrouillé
@@ -234,7 +236,12 @@ class _ExamPageState extends State<ExamPage> {
   /// Relecture avant de rendre : récapitulatif des réponses, questions sans
   /// réponse signalées, confirmation.
   Future<void> _confirmSubmit() async {
-    final questions = [for (final id in a.questionOrder) ?_questions[id]];
+    // Propositions dans l'ordre affiché : les lettres de la relecture sont
+    // celles que l'élève voit sur sa copie.
+    final questions = [
+      for (final id in a.questionOrder)
+        if (_questions[id] case final q?) _displayed(q),
+    ];
     _reviewOpen = true;
     final choice = await showDialog<ReviewChoice>(
       context: context,
@@ -283,22 +290,36 @@ class _ExamPageState extends State<ExamPage> {
 
   Widget _blocker(IconData icon, String title, String text, {Widget? action}) =>
       Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 64, color: Theme.of(context).colorScheme.error),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: StudentCard(
+              accent: Maquette.red,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 52, color: Maquette.red),
+                  const SizedBox(height: 14),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 15.5, height: 1.4),
+                  ),
+                  if (action != null) ...[const SizedBox(height: 18), action],
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(text, textAlign: TextAlign.center),
-              if (action != null) ...[const SizedBox(height: 16), action],
-            ],
+            ),
           ),
         ),
       );
@@ -306,7 +327,6 @@ class _ExamPageState extends State<ExamPage> {
   @override
   Widget build(BuildContext context) {
     final urgent = _remaining < 300;
-    final scheme = Theme.of(context).colorScheme;
     Exercise? lastExercise;
     final children = <Widget>[
       // Exercices déposés en PDF (sans question) : réponse sur papier.
@@ -332,29 +352,7 @@ class _ExamPageState extends State<ExamPage> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(widget.package.title),
-          actions: [
-            Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: urgent ? scheme.errorContainer : scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.timer, size: 18),
-                  const SizedBox(width: 4),
-                  Text(
-                    _clock,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          actions: [Center(child: ExamClock(_clock, urgent: urgent))],
         ),
         body: _guard.suspended
             ? _blocker(
@@ -373,45 +371,80 @@ class _ExamPageState extends State<ExamPage> {
                   child: const Text('Verrouiller'),
                 ),
               )
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  // Colonne entière (pas de liste paresseuse) pour pouvoir
-                  // revenir sur une question depuis la relecture.
-                  child: SingleChildScrollView(
-                    controller: _scroll,
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ...children,
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          icon: const Icon(Icons.send),
-                          label: const Text('Rendre ma copie'),
-                          onPressed: _confirmSubmit,
+            : Column(
+                children: [
+                  _progress(),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 820),
+                        // Colonne entière (pas de liste paresseuse) pour
+                        // pouvoir revenir sur une question depuis la relecture.
+                        child: SingleChildScrollView(
+                          controller: _scroll,
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ...children,
+                              const SizedBox(height: 4),
+                              FilledButton.icon(
+                                style: maquetteButton(Maquette.blue),
+                                icon: const Icon(Icons.fact_check_outlined),
+                                label: boldLabel('Rendre ma copie'),
+                                onPressed: _confirmSubmit,
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Vous pourrez relire vos réponses avant de '
+                                'rendre.',
+                                textAlign: TextAlign.center,
+                                style: eleveSecondary,
+                              ),
+                              const SizedBox(height: 24),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 32),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
       ),
     );
   }
 
-  Widget _statement(Exercise e) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(e.title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        MathText(e.statement),
-        _pages(e),
-      ],
-    ),
+  /// Réponses données, toujours visibles sous la barre de titre.
+  Widget _progress() {
+    final ids = a.questionOrder.where(_questions.containsKey);
+    if (ids.isEmpty) return const SizedBox.shrink();
+    final done = ids.where((id) => isAnswered(a.responses[id])).length;
+    return Material(
+      color: Colors.white,
+      shape: const Border(bottom: desktopLine),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+            child: ProgressStrip(
+              label:
+                  '$done ${done > 1 ? 'réponses' : 'réponse'} sur '
+                  '${ids.length}',
+              done: done,
+              total: ids.length,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _statement(Exercise e) => StatementCard(
+    title: e.title,
+    statement: e.statement,
+    children: [_pages(e)],
   );
 
   /// Pages d'énoncé (PDF) lues depuis le paquet hors ligne.
@@ -427,49 +460,32 @@ class _ExamPageState extends State<ExamPage> {
     );
   }
 
-  Widget _questionCard(int i, Question q) {
-    final shuffled = widget.package.shuffle
-        ? shuffledChoices(q, a.id)
-        : q.choices;
-    final displayed = Question(
-      id: q.id,
-      type: q.type,
-      prompt: q.prompt,
-      choices: shuffled,
-      unit: q.unit,
-      points: q.points,
-    );
-    return Card(
-      key: _questionKeys.putIfAbsent(q.id!, GlobalKey.new),
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Question ${i + 1} · ${q.points} pt',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 6),
-            MathText(q.prompt),
-            if (q.type.hasChoices)
-              const Text(
-                'Cochez la ou les bonnes réponses.',
-                style: TextStyle(fontStyle: FontStyle.italic),
-              ),
-            const SizedBox(height: 8),
-            QuestionInput(
-              question: displayed,
-              response: a.responses[q.id],
-              allowMultiple: true,
-              imageLoader: (path) async =>
-                  base64Decode(widget.package.images[path] ?? ''),
-              onChanged: (v) => _answer(q.id!, v),
-            ),
-          ],
-        ),
+  /// Question telle qu'affichée : propositions mélangées si le prof l'a
+  /// choisi, sans la bonne réponse.
+  Question _displayed(Question q) => Question(
+    id: q.id,
+    type: q.type,
+    prompt: q.prompt,
+    choices: widget.package.shuffle ? shuffledChoices(q, a.id) : q.choices,
+    unit: q.unit,
+    points: q.points,
+  );
+
+  Widget _questionCard(int i, Question q) => QuestionCard(
+    key: _questionKeys.putIfAbsent(q.id!, GlobalKey.new),
+    number: i + 1,
+    points: q.points,
+    prompt: q.prompt,
+    hint: q.type.hasChoices ? 'Cochez la ou les bonnes réponses.' : null,
+    children: [
+      QuestionInput(
+        question: _displayed(q),
+        response: a.responses[q.id],
+        allowMultiple: true,
+        imageLoader: (path) async =>
+            base64Decode(widget.package.images[path] ?? ''),
+        onChanged: (v) => _answer(q.id!, v),
       ),
-    );
-  }
+    ],
+  );
 }

@@ -8,7 +8,11 @@ import '../../../data/evaluation_repository.dart';
 import '../../../domain/attempt.dart';
 import '../../../domain/paper.dart';
 import '../../../domain/pdf_pages.dart';
+import '../../desktop.dart';
+import '../../desktop_widgets.dart' show compte;
 import '../../widgets/common.dart';
+import '../../widgets/maquette.dart';
+import '../eleve_widgets.dart';
 
 /// Photos de la copie papier (raisonnement d'une étude de fonction), sans internet.
 /// Le scanner du téléphone détecte les bords, recadre et redresse chaque page ;
@@ -127,7 +131,7 @@ class _PaperCapturePageState extends State<PaperCapturePage> {
         builder: (context) => AlertDialog(
           title: const Text('Copie papier enregistrée'),
           content: Text(
-            '${_pages.length} page(s), ${(pdf.length / 1024).ceil()} Ko. '
+            '${compte(_pages.length, 'page')}, ${(pdf.length / 1024).ceil()} Ko. '
             'Le PDF sera envoyé avec votre copie dès que vous aurez internet.',
           ),
           actions: [
@@ -186,105 +190,184 @@ class _PaperCapturePageState extends State<PaperCapturePage> {
             ),
           ],
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
+        body: MaquettePage(
           children: [
-            const Text(
-              'Photographiez toutes les pages de votre raisonnement, dans '
-              'l\'ordre, à plat et bien éclairées, ou joignez votre copie en '
-              'PDF. Internet n\'est pas nécessaire.',
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (_mobileScanner)
-                  FilledButton.icon(
-                    icon: const Icon(Icons.document_scanner),
-                    label: const Text('Scanner des pages'),
-                    onPressed: _busy ? null : _scan,
-                  )
-                else
-                  FilledButton.icon(
-                    icon: const Icon(Icons.photo_camera),
-                    label: const Text('Prendre une photo'),
-                    onPressed: _busy ? null : () => _pick(ImageSource.camera),
+            StudentCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    widget.title,
+                    style: const TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.photo_library),
-                  label: const Text('Choisir des photos'),
-                  onPressed: _busy ? null : () => _pick(ImageSource.gallery),
-                ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.picture_as_pdf),
-                  label: const Text('Joindre un PDF'),
-                  onPressed: _busy ? null : _pickPdf,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (_busy) const LinearProgressIndicator(),
-            const SizedBox(height: 8),
-            Text('${_pages.length} page(s)'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (i, p) in _pages.indexed)
-                  SizedBox(
-                    width: 140,
-                    child: Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
+                  const SizedBox(height: 8),
+                  for (final tip in const [
+                    'Toutes les pages de votre raisonnement, dans l\'ordre.',
+                    'Feuilles à plat et bien éclairées.',
+                    'Sans internet : la copie partira plus tard, toute seule.',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Image.memory(p, height: 180, fit: BoxFit.cover),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              IconButton(
-                                tooltip: 'Avancer',
-                                icon: const Icon(Icons.chevron_left),
-                                onPressed: i == 0
-                                    ? null
-                                    : () => setState(() {
-                                        _pages.insert(
-                                          i - 1,
-                                          _pages.removeAt(i),
-                                        );
-                                      }),
-                              ),
-                              Text('p. ${i + 1}'),
-                              IconButton(
-                                tooltip: 'Supprimer',
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () =>
-                                    setState(() => _pages.removeAt(i)),
-                              ),
-                            ],
-                          ),
+                          const Icon(Icons.check, size: 18, color: eleveGreen),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(tip, style: eleveSecondary)),
                         ],
                       ),
                     ),
+                  const SizedBox(height: 8),
+                  if (_mobileScanner)
+                    FilledButton.icon(
+                      style: maquetteButton(Maquette.blue),
+                      icon: const Icon(Icons.document_scanner),
+                      label: const Text('Scanner des pages'),
+                      onPressed: _busy ? null : _scan,
+                    )
+                  else
+                    FilledButton.icon(
+                      style: maquetteButton(Maquette.blue),
+                      icon: const Icon(Icons.photo_camera),
+                      label: const Text('Prendre une photo'),
+                      onPressed: _busy ? null : () => _pick(ImageSource.camera),
+                    ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _secondary(
+                          Icons.photo_library,
+                          'Mes photos',
+                          () => _pick(ImageSource.gallery),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _secondary(
+                          Icons.picture_as_pdf,
+                          'Un PDF',
+                          _pickPdf,
+                        ),
+                      ),
+                    ],
                   ),
-              ],
+                ],
+              ),
             ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: LinearProgressIndicator(),
+              ),
+            SectionTitle(
+              _pages.isEmpty ? 'Mes pages' : compte(_pages.length, 'page'),
+            ),
+            if (_pages.isEmpty)
+              const StudentCard(
+                child: EmptyState(
+                  icon: Icons.note_add_outlined,
+                  title: 'Aucune page pour le moment',
+                  detail: 'Les pages ajoutées s\'affichent ici.',
+                ),
+              )
+            else
+              LayoutBuilder(
+                builder: (context, box) {
+                  const gap = 12.0;
+                  final n = (box.maxWidth / 180).floor().clamp(2, 4);
+                  final width = (box.maxWidth - gap * (n - 1)) / n;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final (i, p) in _pages.indexed)
+                        SizedBox(width: width, child: _page(i, p)),
+                    ],
+                  );
+                },
+              ),
           ],
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: BusyButton(
-              busy: _busy,
-              label: 'Terminer : créer le PDF',
-              onPressed: _pages.isEmpty
-                  ? () => showInfo(context, 'Ajoutez au moins une page.')
-                  : _finish,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: BottomButtons(
+              child: BusyButton(
+                busy: _busy,
+                label: 'Terminer : créer le PDF',
+                onPressed: _pages.isEmpty
+                    ? () => showInfo(context, 'Ajoutez au moins une page.')
+                    : _finish,
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget _secondary(IconData icon, String label, VoidCallback onPressed) =>
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 46),
+          side: desktopLine,
+          shape: const StadiumBorder(),
+        ),
+        icon: Icon(icon, size: 20),
+        label: Text(label),
+        onPressed: _busy ? null : onPressed,
+      );
+
+  /// Vignette d'une page : son numéro, l'avancer d'un rang, la supprimer.
+  Widget _page(int i, Uint8List image) => StudentCard(
+    margin: EdgeInsets.zero,
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AspectRatio(
+          aspectRatio: 0.78,
+          child: Image.memory(
+            image,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+          ),
+        ),
+        const Divider(height: 1, color: Color(0xFFD5DAEA)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton(
+              tooltip: 'Avancer',
+              color: Maquette.blue,
+              icon: const Icon(Icons.chevron_left),
+              onPressed: i == 0
+                  ? null
+                  : () => setState(
+                      () => _pages.insert(i - 1, _pages.removeAt(i)),
+                    ),
+            ),
+            Flexible(
+              child: Text(
+                'Page ${i + 1}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Supprimer',
+              color: Maquette.red,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => setState(() => _pages.removeAt(i)),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

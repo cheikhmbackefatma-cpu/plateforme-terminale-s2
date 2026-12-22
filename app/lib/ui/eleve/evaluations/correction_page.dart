@@ -4,8 +4,10 @@ import 'package:printing/printing.dart';
 import '../../../data/evaluation_repository.dart';
 import '../../../domain/exercise.dart';
 import '../../../domain/paper.dart';
-import '../../widgets/math_text.dart';
+import '../../desktop.dart';
+import '../../widgets/maquette.dart';
 import '../../widgets/question_input.dart';
+import '../eleve_widgets.dart';
 
 /// Corrigé d'une copie : réponses de l'élève, bonnes réponses, explications.
 /// Disponible pour l'élève après la fermeture de l'évaluation.
@@ -32,94 +34,81 @@ class CorrectionPage extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           if (snap.hasError) {
+            final closed = snap.error.toString().contains('fermeture');
             return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  snap.error.toString().contains('fermeture')
-                      ? 'Le corrigé sera disponible après la fermeture de l\'évaluation.'
-                      : 'Corrigé indisponible (connexion requise).',
-                  textAlign: TextAlign.center,
-                ),
+              child: EmptyState(
+                icon: closed ? Icons.schedule : Icons.cloud_off,
+                title: closed
+                    ? 'Corrigé pas encore disponible'
+                    : 'Corrigé indisponible',
+                detail: closed
+                    ? 'Le corrigé sera disponible après la fermeture de l\'évaluation.'
+                    : 'Une connexion internet est nécessaire.',
               ),
             );
           }
           final rows = snap.data!;
-          final score = rows
-              .where((r) => r.correct)
-              .fold<double>(0, (s, r) => s + r.question.points);
+          final right = rows.where((r) => r.correct);
+          final score = right.fold<double>(0, (s, r) => s + r.question.points);
           final total = rows.fold<double>(0, (s, r) => s + r.question.points);
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+              constraints: const BoxConstraints(maxWidth: 820),
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Text(
-                    'Partie corrigée automatiquement : $score / $total points',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  PaperFeedback(repo: repo, attemptId: attemptId),
-                  for (final (i, r) in rows.indexed)
-                    Card(
-                      margin: const EdgeInsets.symmetric(vertical: 8),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  r.correct ? Icons.check_circle : Icons.cancel,
-                                  color: r.correct
-                                      ? Colors.green.shade700
-                                      : Colors.red.shade700,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Question ${i + 1} · ${r.question.points} pt',
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            MathText(r.question.prompt),
-                            const SizedBox(height: 8),
-                            QuestionInput(
-                              question: r.question,
-                              response: r.response,
-                              enabled: false,
-                              showCorrection: true,
-                              imageLoader: (_) async =>
-                                  throw UnsupportedError(''),
-                              onChanged: (_) {},
-                            ),
-                            if (r.question.type == QuestionType.numerique)
-                              Text(
-                                'Valeur attendue : ${r.question.answer.number}',
-                              ),
-                            if (r.question.type == QuestionType.courte)
-                              Text(
-                                'Réponse attendue : ${r.question.answer.accepted.join(' ou ')}',
-                              ),
-                            if (r.question.type == QuestionType.vraiFaux)
-                              Text(
-                                'Réponse attendue : ${r.question.answer.boolValue == true ? 'Vrai' : 'Faux'}',
-                              ),
-                            if (r.question.explanation.isNotEmpty)
-                              Container(
-                                margin: const EdgeInsets.only(top: 8),
-                                padding: const EdgeInsets.all(10),
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest,
-                                child: MathText(
-                                  'Corrigé : ${r.question.explanation}',
-                                ),
-                              ),
-                          ],
+                  if (rows.isNotEmpty)
+                    EvenRow(
+                      children: [
+                        FigureTile(
+                          label: 'Questions justes',
+                          value: '${right.length}',
+                          suffix: '/ ${rows.length}',
                         ),
-                      ),
+                        FigureTile(
+                          label: 'Points obtenus',
+                          value: formatPoints(score),
+                          suffix: '/ ${formatPoints(total)}',
+                        ),
+                      ],
+                    ),
+                  PaperFeedback(repo: repo, attemptId: attemptId),
+                  if (rows.isNotEmpty)
+                    const SectionTitle('Question par question'),
+                  for (final (i, r) in rows.indexed)
+                    QuestionCard(
+                      number: i + 1,
+                      points: r.question.points,
+                      prompt: r.question.prompt,
+                      tag: r.correct
+                          ? const StatusTag.ok('Juste')
+                          : const StatusTag(
+                              'À revoir',
+                              bg: Color(0xFFFAD4D0),
+                              fg: Color(0xFF8E1B1B),
+                            ),
+                      children: [
+                        QuestionInput(
+                          question: r.question,
+                          response: r.response,
+                          enabled: false,
+                          showCorrection: true,
+                          imageLoader: (_) async => throw UnsupportedError(''),
+                          onChanged: (_) {},
+                        ),
+                        ExplanationBox(
+                          expected: switch (r.question.type) {
+                            QuestionType.numerique =>
+                              'Valeur attendue : '
+                                  '${frenchNumber(r.question.answer.number)}',
+                            QuestionType.courte =>
+                              'Réponse attendue : '
+                                  '${r.question.answer.accepted.join(' ou ')}',
+                            _ => null,
+                          },
+                          explanation: r.question.explanation,
+                        ),
+                      ],
                     ),
                 ],
               ),
@@ -157,66 +146,93 @@ class PaperFeedback extends StatelessWidget {
         final data = snap.data;
         if (data == null) return const SizedBox.shrink();
         final (a, e, correctedPath) = data;
-        final theme = Theme.of(context);
-        return Card(
-          margin: const EdgeInsets.symmetric(vertical: 8),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Partie rédigée : ${formatPoints(a.paperScore ?? 0)} / '
-                  '${formatPoints(e.paperPoints)} points',
-                  style: theme.textTheme.titleMedium,
+        return StudentCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _line(
+                'Partie rédigée',
+                '${formatPoints(a.paperScore ?? 0)} / '
+                    '${formatPoints(e.paperPoints)}',
+                const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              for (final c in e.rubric) ...[
+                eleveRowLine,
+                _line(
+                  c.label,
+                  '${formatPoints(a.paperRubric[c.id] ?? 0)} / '
+                  '${formatPoints(c.points)}',
+                  const TextStyle(fontSize: 14.5),
                 ),
-                const SizedBox(height: 6),
-                for (final c in e.rubric)
-                  Row(
+              ],
+              if (a.paperAnnotations.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Remarques',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                for (final n in a.paperAnnotations)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Page ${n.page} : ${n.text}'),
+                  ),
+              ],
+              if ((a.paperComment ?? '').isNotEmpty)
+                NoticeBox(
+                  margin: const EdgeInsets.only(top: 12),
+                  color: Maquette.blueTint,
+                  accent: Maquette.blue,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: Text(c.label)),
+                      const Text(
+                        'Commentaire du professeur',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
                       Text(
-                        '${formatPoints(a.paperRubric[c.id] ?? 0)} / '
-                        '${formatPoints(c.points)}',
+                        a.paperComment!,
+                        style: const TextStyle(height: 1.4),
                       ),
                     ],
                   ),
-                if (a.paperAnnotations.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text('Remarques', style: theme.textTheme.titleSmall),
-                  for (final n in a.paperAnnotations)
-                    Text('Page ${n.page} : ${n.text}'),
-                ],
-                if ((a.paperComment ?? '').isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    a.paperComment!,
-                    style: const TextStyle(fontStyle: FontStyle.italic),
-                  ),
-                ],
-                if (correctedPath != null) ...[
-                  const SizedBox(height: 8),
-                  FilledButton.tonalIcon(
-                    icon: const Icon(Icons.picture_as_pdf),
-                    label: const Text('Voir ma copie corrigée'),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CorrectedCopyPage(
-                          repo: repo,
-                          path: correctedPath,
-                          title: e.title,
-                        ),
+                ),
+              if (correctedPath != null) ...[
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  style: maquetteButton(Maquette.blue),
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('Voir ma copie corrigée'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CorrectedCopyPage(
+                        repo: repo,
+                        path: correctedPath,
+                        title: e.title,
                       ),
                     ),
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
         );
       },
     );
   }
+
+  Widget _line(String label, String value, TextStyle style) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: style)),
+        const SizedBox(width: 12),
+        Text(value, style: style.copyWith(fontWeight: FontWeight.w600)),
+      ],
+    ),
+  );
 }
 
 /// Copie annotée par le prof, que l'élève peut lire et enregistrer.
