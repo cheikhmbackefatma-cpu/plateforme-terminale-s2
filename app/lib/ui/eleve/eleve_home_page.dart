@@ -106,7 +106,7 @@ class _EleveHomePageState extends State<EleveHomePage> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,
-        leading: const Center(child: LogoBacEnPoche(size: 48)),
+        leading: const Center(child: LogoBacEnPoche(size: 48, onBlue: true)),
         leadingWidth: 64,
         titleSpacing: 4,
         title: TwoLineTitle(

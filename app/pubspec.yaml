@@ -79,6 +79,7 @@ flutter:
   # Logo et écriture du nom (Bricolage Grotesque réduite aux lettres du nom).
   assets:
     - assets/marque/logo.png
+    - assets/marque/logo_blanc.png
   fonts:
     - family: BacEnPoche
       fonts:

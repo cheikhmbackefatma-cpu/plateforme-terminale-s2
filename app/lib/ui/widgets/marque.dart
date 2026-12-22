@@ -5,16 +5,19 @@ import 'maquette.dart';
 /// Nom de l'application, tel qu'il est affiché à l'écran.
 const appName = 'BacEnPoche';
 
-/// Logo choisi : un B et une courbe de fonction sur le bleu de
-/// l'application (mêmes couleurs que [Maquette]). Même dessin que l'icône.
+/// Logo choisi : un B et une courbe de fonction dans un cercle, aux couleurs de
+/// l'application ([Maquette]). Même dessin que l'icône.
 class LogoBacEnPoche extends StatelessWidget {
-  const LogoBacEnPoche({super.key, this.size = 128});
+  const LogoBacEnPoche({super.key, this.size = 128, this.onBlue = false});
 
   final double size;
 
+  /// Dans une barre de titre bleue : cercle blanc, B bleu.
+  final bool onBlue;
+
   @override
   Widget build(BuildContext context) => Image.asset(
-    'assets/marque/logo.png',
+    onBlue ? 'assets/marque/logo_blanc.png' : 'assets/marque/logo.png',
     width: size,
     height: size,
     filterQuality: FilterQuality.medium,
