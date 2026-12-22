@@ -317,6 +317,7 @@ GoRouter buildRouter(AppServices s) {
                       profMenu,
                       (state) => AttemptsPage(
                         repo: s.evaluations,
+                        classes: s.classes,
                         evaluationId: state.pathParameters['id']!,
                       ),
                     ),

@@ -180,6 +180,12 @@ void main() {
     await tester.tap(find.text('Détail des incidents'));
     await tester.pumpAndSettle();
     expect(find.text('Sortie de l\'application'), findsWidgets);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Imprimer les notes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('4 élèves, par ordre'), findsOneWidget);
+    expect(find.text('Enregistrer en PDF'), findsOneWidget);
   });
 
   testWidgets('réglage : durée tapée au clavier, vérifiée', (tester) async {

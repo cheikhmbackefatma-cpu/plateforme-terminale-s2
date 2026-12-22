@@ -1,12 +1,16 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/class_repository.dart';
 import '../../../data/evaluation_repository.dart';
 import '../../../domain/exam_guard.dart';
+import '../../../domain/liste_notes.dart';
 import '../../../domain/paper.dart';
 import '../../widgets/common.dart';
 import '../../desktop.dart';
+import '../../desktop_widgets.dart';
 import 'desktop_attempts.dart';
+import 'notes_print_dialog.dart';
 import '../../widgets/maquette.dart';
 import '../../eleve/evaluations/evaluations_section.dart' show formatDate;
 
@@ -15,10 +19,12 @@ class AttemptsPage extends StatefulWidget {
   const AttemptsPage({
     super.key,
     required this.repo,
+    required this.classes,
     required this.evaluationId,
   });
 
   final EvaluationRepository repo;
+  final ClassRepository classes;
   final String evaluationId;
 
   @override
@@ -38,6 +44,7 @@ class _AttemptsPageState extends State<AttemptsPage> {
   Map<String, ReopenInfo> _reopens = {};
   int _duration = 60;
   String _title = '';
+  bool _preparing = false;
 
   Future<List<AttemptRow>> _fetch() async {
     final rows = await widget.repo.attempts(evaluationId: widget.evaluationId);
@@ -88,6 +95,46 @@ class _AttemptsPageState extends State<AttemptsPage> {
     _refresh();
   }
 
+  /// Liste des notes de toute la classe, relue au moment d'imprimer.
+  Future<void> _print() async {
+    if (_preparing) return;
+    setState(() => _preparing = true);
+    try {
+      final e = await widget.repo.get(widget.evaluationId);
+      final eleves = await widget.classes.students(classId: e.classId);
+      final classe = (await widget.classes.myClasses())
+          .where((c) => c.id == e.classId)
+          .firstOrNull;
+      final copies = await widget.repo.attempts(evaluationId: e.id);
+      final renvois = await widget.repo.reopenInfos(evaluationId: e.id);
+      if (!mounted) return;
+      final lignes = listeNotes(
+        classe: {for (final s in eleves) s.id: s.fullName},
+        copies: copies,
+        renvoyees: {
+          for (final r in renvois.values)
+            if (r.open) r.attemptId,
+        },
+      );
+      await showDialog<void>(
+        context: context,
+        builder: (_) => NotesPrintDialog(
+          titre: e.title,
+          classe: classe?.name ?? '',
+          date: e.opensAt,
+          lignes: [
+            for (final l in lignes)
+              (name: nomPropre(l.name), note: l.note, remark: l.remark),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _preparing = false);
+    }
+  }
+
   Future<void> _open(AttemptRow r) async {
     final paper = r.paperStatus == 'recue' || r.paperStatus == 'corrigee';
     await context.push(
@@ -99,7 +146,23 @@ class _AttemptsPageState extends State<AttemptsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Copies reçues')),
+      appBar: AppBar(
+        title: const Text('Copies reçues'),
+        actions: [
+          if (isDesktop(context))
+            HeaderButton(
+              icon: Icons.print,
+              label: 'Imprimer les notes',
+              onPressed: _print,
+            )
+          else
+            IconButton(
+              tooltip: 'Imprimer les notes',
+              icon: const Icon(Icons.print),
+              onPressed: _print,
+            ),
+        ],
+      ),
       body: FutureBuilder<List<AttemptRow>>(
         future: _future,
         builder: (context, snap) {
