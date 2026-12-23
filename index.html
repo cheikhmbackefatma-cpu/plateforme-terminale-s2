@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/plateforme-terminale-s2/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="BacEnPoche : évaluations de mathématiques, Terminale S2.">
+
+  <!--
+    Uncomment the tag below to lay the app out underneath the parts of the
+    screen that the device obstructs, such as a display cutout, the rounded
+    corners of the screen, or a home indicator.
+
+    Without it, the browser keeps the app clear of them, and `SafeArea` and
+    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
+    screen, and it is up to the app to keep its own content out of the way,
+    which is what `SafeArea` is for.
+  -->
+  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="BacEnPoche">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>BacEnPoche</title>
+  <link rel="manifest" href="manifest.json">
+  <!-- pdf.js hébergé avec l'app (affichage des copies PDF), sans dépendre d'un CDN. -->
+  <script>window.dartPdfJsBaseUrl = new URL("pdfjs/", document.baseURI).href;</script>
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <!-- Écran de chargement, visible tout de suite même avec une connexion lente. -->
+  <div id="chargement">
+    <img class="logo" src="icons/Icon-192.png" alt="">
+    <div class="nom">BacEnPoche</div>
+    <div class="titre">Maths Terminale S2</div>
+    <div class="roue"></div>
+    <div id="chargement-texte">Chargement… (la première ouverture peut prendre une minute)</div>
+  </div>
+  <style>
+    #chargement { position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; background: #fff;
+      font-family: -apple-system, system-ui, sans-serif; color: #1b2440; text-align: center;
+      padding: 24px; z-index: 10; }
+    #chargement .logo { width: 112px; height: 112px; }
+    #chargement .nom { font-size: 30px; font-weight: bold; color: #3557a7; }
+    #chargement .titre { font-size: 18px; }
+    #chargement-texte { font-size: 14px; color: #666; max-width: 320px; }
+    #chargement .roue { width: 32px; height: 32px; border-radius: 50%;
+      border: 4px solid #dce4f9; border-top-color: #3557a7; animation: tourne 1s linear infinite; }
+    @keyframes tourne { to { transform: rotate(360deg); } }
+  </style>
+  <script>
+    // Si le site a déjà été ouvert, le service worker est enregistré : il sert
+    // les fichiers gardés sur l'appareil (ouverture rapide, même en mode avion).
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      document.getElementById('chargement-texte').textContent = 'Chargement…';
+    }
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
