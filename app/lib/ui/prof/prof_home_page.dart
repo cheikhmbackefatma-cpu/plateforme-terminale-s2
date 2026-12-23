@@ -10,7 +10,9 @@ import '../suivi/note_style.dart';
 import '../desktop.dart';
 import '../widgets/common.dart';
 import '../widgets/maquette.dart';
+import '../../platform/push.dart';
 import '../widgets/marque.dart';
+import '../widgets/push_test.dart';
 import 'desktop_home.dart';
 
 typedef _Data = ({List<SchoolClass> classes, ProfDashboard board, int drafts});
@@ -134,6 +136,12 @@ class _ProfHomePageState extends State<ProfHomePage> {
                 icon: const Icon(Icons.refresh),
                 onPressed: _reload,
               ),
+              if (!desktop && PushService.supported)
+                IconButton(
+                  tooltip: 'M\'envoyer une notification d\'essai',
+                  icon: const Icon(Icons.notification_add_outlined),
+                  onPressed: () => showPushTest(context, widget.services),
+                ),
               if (!desktop)
                 IconButton(
                   tooltip: 'Se déconnecter',

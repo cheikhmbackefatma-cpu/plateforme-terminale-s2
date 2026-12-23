@@ -41,6 +41,7 @@ jobs:
         run: >
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
+          --dart-define=APP_BUILD=${{ github.sha }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
           --dart-define=FIREBASE_API_KEY=${{ env.FIREBASE_API_KEY }}
           --dart-define=FIREBASE_APP_ID=${{ env.FIREBASE_APP_ID }}
@@ -85,6 +86,7 @@ jobs:
           flutter build web --release --no-web-resources-cdn
           --base-href /${{ github.event.repository.name }}/
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
+          --dart-define=APP_BUILD=${{ github.sha }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
           --dart-define=FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }}
       # Fichiers gardés sur l'iPhone pour ouvrir le site en mode avion ; nouvelle
@@ -135,6 +137,7 @@ jobs:
       - run: >
           flutter build windows --release
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
+          --dart-define=APP_BUILD=${{ github.sha }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
           --dart-define=FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }}
       - uses: actions/upload-artifact@v4

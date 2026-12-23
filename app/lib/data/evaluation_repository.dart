@@ -413,6 +413,16 @@ class EvaluationRepository {
 
   /// Prévient les élèves de la classe (notification « Nouveau devoir »).
   /// Renvoie false si les notifications ne sont pas installées sur le serveur.
+  /// Demande à notify-class une notification d'essai pour ce compte.
+  /// Renvoie la réponse du serveur ; lève FunctionException en cas d'échec.
+  Future<Object?> requestTestNotification() async {
+    final res = await _client.functions.invoke(
+      'notify-class',
+      body: {'test': true},
+    );
+    return res.data;
+  }
+
   /// Envoie la notification « Nouveau devoir » à la classe. Renvoie `null` si
   /// elle est partie, sinon la raison de l'échec (affichée au prof).
   Future<String?> notifyStudents(String evaluationId) async {
