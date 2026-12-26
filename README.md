@@ -95,9 +95,12 @@ installé sur l'écran d'accueil. Le même site sert d'espace au prof.
   `221771234567@tel.plateforme-s2.invalid` : Supabase n'envoie aucun SMS.
 
 ## Créer un QCM avec une IA (gratuit, sans clé d'API)
-1. *Exercices → Créer un QCM avec une IA* : coller l'énoncé (ou prévoir sa photo).
+1. *Exercices → Créer un QCM avec une IA* : coller l'énoncé (ou prévoir sa photo) et
+   taper le nombre de questions voulu, sans maximum imposé (vide : l'IA décide).
 2. *Copier la consigne*, la coller dans ChatGPT, Gemini ou Claude (avec la photo si besoin).
 3. Coller la réponse de l'IA puis *Analyser et relire* : le QCM s'ouvre en brouillon.
+   Si l'IA s'arrête avant la fin (longue liste), l'app garde les questions reçues et
+   propose de *Demander la suite*.
 4. Corriger si besoin, cocher « J'ai vérifié la bonne réponse » pour chaque question,
    puis *Valider et publier*. Sans ces cases cochées, la publication est refusée.
 
