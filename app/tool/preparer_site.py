@@ -8,6 +8,11 @@
 2. Écrit precache.json : fichiers que sw.js garde pour le mode avion. Seulement
    ce qu'utilise un iPhone (Safari) : ni variantes pour Chrome, ni débogage.
 
+3. Retire les polices de formules (20 fichiers) de celles que Flutter attend
+   avant son premier écran ; l'application les charge ensuite elle-même
+   (lib/ui/chargement_pages.dart). Annonce dès la page d'accueil les fichiers
+   du premier écran, pour que le navigateur les demande sans attendre.
+
 Usage : python3 tool/preparer_site.py build/web <version>
 """
 import hashlib
@@ -31,6 +36,16 @@ def replace(name, old, new):
         f.write(text.replace(old, new))
 
 
+with open(path('assets/FontManifest.json'), encoding='utf-8') as f:
+    fonts = json.load(f)
+math_fonts = [f for f in fonts if f['family'].startswith('packages/flutter_math_fork/')]
+if not math_fonts:
+    sys.exit('Polices de formules introuvables dans FontManifest.json')
+fonts = [f for f in fonts if f not in math_fonts]
+for name, content in (('FontManifest', fonts), ('PolicesFormules', math_fonts)):
+    with open(path(f'assets/{name}.json'), 'w', encoding='utf-8') as f:
+        json.dump(content, f)
+
 app = f'app-{version}'
 with open(path('canvaskit/canvaskit.wasm'), 'rb') as f:
     engine = 'canvaskit-' + hashlib.sha256(f.read()).hexdigest()[:8]
@@ -41,6 +56,12 @@ replace('flutter_bootstrap.js', 'const siteConfig = {};', 'const siteConfig = ' 
     'canvasKitBaseUrl': f'{engine}/',
 }) + ';')
 replace('index.html', 'src="flutter_bootstrap.js"', f'src="{app}/flutter_bootstrap.js"')
+first = ['FontManifest.json'] + [v['asset'] for f in fonts for v in f['fonts']]
+replace('index.html', '</head>', ''.join(
+    [f'  <link rel="preload" as="script" href="{app}/main.dart.js">\n'] +
+    [f'  <link rel="preload" as="fetch" crossorigin href="{app}/assets/{n}">\n' for n in first]
+) + '</head>')
+replace('sw.js', "'moteur-v1'", f"'{engine}'")
 replace('sw.js', "'plateforme-s2-v1'", f"'plateforme-s2-{version}'")
 
 os.mkdir(path(app))

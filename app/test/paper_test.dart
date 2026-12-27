@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:plateforme_s2/domain/paper.dart';
+import 'package:plateforme_s2/domain/paper_pages.dart';
 
 /// Fausse photo de copie : 3000 x 4000, fond gris clair, lignes sombres.
 Uint8List fakePhoto() {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,32 +16,13 @@ import 'ui/app_shell.dart';
 import 'ui/desktop.dart';
 import 'ui/auth/login_page.dart';
 import 'ui/auth/password_pages.dart';
-import 'ui/bacsen/bac_editor_page.dart';
-import 'ui/devsen/dev_editor_page.dart';
-import 'ui/eleve/eleve_home_page.dart';
-import 'ui/epreuves/paper_list_page.dart';
-import 'ui/epreuves/paper_page.dart';
-import 'ui/eleve/entrainement/practice_pages.dart';
-import 'ui/eleve/evaluations/correction_page.dart';
 import 'data/evaluation_repository.dart';
-import 'ui/eleve/evaluations/exam_page.dart';
-import 'ui/eleve/evaluations/pre_exam_page.dart';
-import 'ui/prof/class_detail_page.dart';
-import 'ui/prof/connectivity_page.dart';
-import 'ui/prof/evaluations/attempts_page.dart';
-import 'ui/prof/evaluations/evaluation_editor_page.dart';
-import 'ui/prof/evaluations/evaluations_page.dart';
-import 'ui/prof/evaluations/paper_grading_page.dart';
-import 'ui/prof/suivi/tracking_page.dart';
-import 'ui/eleve/profil_page.dart';
 import 'ui/eleve/sign_out.dart';
-import 'ui/eleve/suivi_page.dart';
-import 'ui/prof/exercices/ai_import_page.dart';
-import 'ui/prof/exercices/exercise_bank_page.dart';
-import 'ui/prof/exercices/exercise_editor_page.dart';
-import 'ui/prof/exercices/pdf_exercise_page.dart';
-import 'ui/prof/prof_home_page.dart';
-import 'ui/prof/students_page.dart';
+import 'ui/chargement_pages.dart';
+import 'ui/pages.dart' deferred as pages;
+
+/// Pages des deux espaces, chargées après le premier écran sur le site.
+final chargementPages = ChargementPages(() => pages.loadLibrary());
 
 const _publicRoutes = {'/connexion', '/mot-de-passe-oublie'};
 
@@ -50,6 +33,7 @@ String? redirectFor({
   required bool loading,
   required bool recovering,
   required bool? isProf,
+  bool pagesReady = true,
 }) {
   if (!signedIn) return _publicRoutes.contains(location) ? null : '/connexion';
   // Un simple rafraîchissement (jeton renouvelé, mot de passe changé) ne fait
@@ -60,6 +44,7 @@ String? redirectFor({
   if (recovering) {
     return location == '/nouveau-mot-de-passe' ? null : '/nouveau-mot-de-passe';
   }
+  if (!pagesReady) return location == '/chargement' ? null : '/chargement';
   final home = isProf ? '/prof' : '/eleve';
   final allowed = isProf
       ? location.startsWith('/prof')
@@ -72,6 +57,7 @@ typedef DraftArgs = ({Exercise exercise, List<String> warnings});
 
 GoRouter buildRouter(AppServices s) {
   final session = s.session;
+  unawaited(chargementPages.load());
   // Épreuve, corrections, éditeurs : par-dessus le menu du bas, en plein écran.
   final root = GlobalKey<NavigatorState>();
 
@@ -122,14 +108,18 @@ GoRouter buildRouter(AppServices s) {
   }) => GoRoute(
     path: '${editor == null ? '/eleve' : '/prof'}/${area.path}',
     pageBuilder: tab(
-      (_) => PaperListPage<T>(repo: repo, area: area, isProf: editor != null),
+      (_) => pages.PaperListPage<T>(
+        repo: repo,
+        area: area,
+        isProf: editor != null,
+      ),
     ),
     routes: [
       if (editor != null)
         GoRoute(path: 'nouveau', builder: (_, _) => editor(null)),
       GoRoute(
         path: ':id',
-        builder: (_, state) => PaperPage(
+        builder: (_, state) => pages.PaperPage(
           repo: repo,
           area: area,
           id: state.pathParameters['id']!,
@@ -149,13 +139,14 @@ GoRouter buildRouter(AppServices s) {
   return GoRouter(
     navigatorKey: root,
     initialLocation: '/chargement',
-    refreshListenable: session,
+    refreshListenable: Listenable.merge([session, chargementPages]),
     redirect: (context, state) => redirectFor(
       location: state.matchedLocation,
       signedIn: session.signedIn,
       loading: session.loading,
       recovering: session.mustChoosePassword,
       isProf: session.profile?.isProf,
+      pagesReady: chargementPages.ready,
     ),
     routes: [
       GoRoute(
@@ -180,14 +171,14 @@ GoRouter buildRouter(AppServices s) {
         routes: [
           GoRoute(
             path: '/eleve',
-            pageBuilder: tab((_) => EleveHomePage(services: s)),
+            pageBuilder: tab((_) => pages.EleveHomePage(services: s)),
             routes: [
               GoRoute(
                 path: 'exercice/:id',
                 parentNavigatorKey: root,
                 builder: framed(
                   eleveMenu,
-                  (state) => PracticeExercisePage(
+                  (state) => pages.PracticeExercisePage(
                     repo: s.exercises,
                     exerciseId: state.pathParameters['id']!,
                   ),
@@ -197,15 +188,16 @@ GoRouter buildRouter(AppServices s) {
               GoRoute(
                 path: 'preparation',
                 parentNavigatorKey: root,
-                builder: (_, state) =>
-                    PreExamPage(evaluation: state.extra as EvaluationInfo),
+                builder: (_, state) => pages.PreExamPage(
+                  evaluation: state.extra as EvaluationInfo,
+                ),
               ),
               GoRoute(
                 path: 'epreuve',
                 parentNavigatorKey: root,
                 builder: (_, state) {
                   final args = state.extra as ExamArgs;
-                  return ExamPage(
+                  return pages.ExamPage(
                     repo: s.evaluations,
                     package: args.package,
                     attempt: args.attempt,
@@ -218,7 +210,7 @@ GoRouter buildRouter(AppServices s) {
                 parentNavigatorKey: root,
                 builder: framed(
                   eleveMenu,
-                  (state) => CorrectionPage(
+                  (state) => pages.CorrectionPage(
                     repo: s.evaluations,
                     attemptId: state.pathParameters['id']!,
                   ),
@@ -229,7 +221,7 @@ GoRouter buildRouter(AppServices s) {
                 parentNavigatorKey: root,
                 builder: framed(
                   eleveMenu,
-                  (_) => ChangePasswordPage(auth: session.auth),
+                  (_) => pages.ChangePasswordPage(auth: session.auth),
                   tab: '/eleve/profil',
                 ),
               ),
@@ -239,12 +231,12 @@ GoRouter buildRouter(AppServices s) {
           papers(s.dev, devsenArea),
           GoRoute(
             path: '/eleve/entrainement',
-            pageBuilder: tab((_) => PracticeHomePage(repo: s.exercises)),
+            pageBuilder: tab((_) => pages.PracticeHomePage(repo: s.exercises)),
           ),
           GoRoute(
             path: '/eleve/suivi',
             pageBuilder: tab(
-              (_) => MyProgressPage(
+              (_) => pages.MyProgressPage(
                 repo: s.tracking,
                 studentId: session.profile!.id,
                 studentName: session.profile!.fullName,
@@ -253,7 +245,7 @@ GoRouter buildRouter(AppServices s) {
           ),
           GoRoute(
             path: '/eleve/profil',
-            pageBuilder: tab((_) => ProfilPage(services: s)),
+            pageBuilder: tab((_) => pages.ProfilPage(services: s)),
           ),
         ],
       ),
@@ -263,14 +255,14 @@ GoRouter buildRouter(AppServices s) {
         routes: [
           GoRoute(
             path: '/prof',
-            pageBuilder: tab((_) => ProfHomePage(services: s)),
+            pageBuilder: tab((_) => pages.ProfHomePage(services: s)),
             routes: [
               GoRoute(
                 path: 'copie/:id',
                 parentNavigatorKey: root,
                 builder: framed(
                   profMenu,
-                  (state) => CorrectionPage(
+                  (state) => pages.CorrectionPage(
                     repo: s.evaluations,
                     attemptId: state.pathParameters['id']!,
                     title: 'Copie',
@@ -280,7 +272,7 @@ GoRouter buildRouter(AppServices s) {
                   GoRoute(
                     path: 'papier',
                     parentNavigatorKey: root,
-                    builder: (_, state) => PaperGradingPage(
+                    builder: (_, state) => pages.PaperGradingPage(
                       repo: s.evaluations,
                       attemptId: state.pathParameters['id']!,
                     ),
@@ -292,7 +284,7 @@ GoRouter buildRouter(AppServices s) {
                 parentNavigatorKey: root,
                 builder: framed(
                   profMenu,
-                  (_) => StudentsPage(classes: s.classes),
+                  (_) => pages.StudentsPage(classes: s.classes),
                 ),
               ),
               GoRoute(
@@ -300,7 +292,7 @@ GoRouter buildRouter(AppServices s) {
                 parentNavigatorKey: root,
                 builder: framed(
                   profMenu,
-                  (_) => ConnectivityPage(classes: s.classes),
+                  (_) => pages.ConnectivityPage(classes: s.classes),
                 ),
               ),
               GoRoute(
@@ -308,7 +300,7 @@ GoRouter buildRouter(AppServices s) {
                 parentNavigatorKey: root,
                 builder: framed(
                   profMenu,
-                  (state) => ClassDetailPage(
+                  (state) => pages.ClassDetailPage(
                     classId: state.pathParameters['id']!,
                     classes: s.classes,
                   ),
@@ -318,7 +310,7 @@ GoRouter buildRouter(AppServices s) {
           ),
           GoRoute(
             path: '/prof/evaluations',
-            pageBuilder: tab((_) => EvaluationsPage(repo: s.evaluations)),
+            pageBuilder: tab((_) => pages.EvaluationsPage(repo: s.evaluations)),
             routes: [
               GoRoute(
                 path: ':id',
@@ -326,7 +318,7 @@ GoRouter buildRouter(AppServices s) {
                 builder: (_, state) {
                   final id = state.pathParameters['id']!;
                   return EditorFrame(
-                    child: EvaluationEditorPage(
+                    child: pages.EvaluationEditorPage(
                       repo: s.evaluations,
                       exercises: s.exercises,
                       classes: s.classes,
@@ -340,7 +332,7 @@ GoRouter buildRouter(AppServices s) {
                     parentNavigatorKey: root,
                     builder: framed(
                       profMenu,
-                      (state) => AttemptsPage(
+                      (state) => pages.AttemptsPage(
                         repo: s.evaluations,
                         classes: s.classes,
                         profName: session.profile?.fullName ?? '',
@@ -354,19 +346,20 @@ GoRouter buildRouter(AppServices s) {
           ),
           GoRoute(
             path: '/prof/exercices',
-            pageBuilder: tab((_) => ExerciseBankPage(repo: s.exercises)),
+            pageBuilder: tab((_) => pages.ExerciseBankPage(repo: s.exercises)),
             routes: [
               GoRoute(
                 path: 'import',
                 parentNavigatorKey: root,
                 builder: (_, _) =>
-                    EditorFrame(child: AiImportPage(repo: s.exercises)),
+                    EditorFrame(child: pages.AiImportPage(repo: s.exercises)),
               ),
               GoRoute(
                 path: 'pdf',
                 parentNavigatorKey: root,
-                builder: (_, _) =>
-                    EditorFrame(child: PdfExercisePage(repo: s.exercises)),
+                builder: (_, _) => EditorFrame(
+                  child: pages.PdfExercisePage(repo: s.exercises),
+                ),
               ),
               GoRoute(
                 path: ':id',
@@ -375,7 +368,7 @@ GoRouter buildRouter(AppServices s) {
                   final id = state.pathParameters['id']!;
                   final extra = state.extra as DraftArgs?;
                   return EditorFrame(
-                    child: ExerciseEditorPage(
+                    child: pages.ExerciseEditorPage(
                       repo: s.exercises,
                       exerciseId: id == 'nouveau' ? null : id,
                       draft: extra?.exercise,
@@ -389,16 +382,16 @@ GoRouter buildRouter(AppServices s) {
           papers(
             s.bac,
             bacsenArea,
-            editor: (id) => BacEditorPage(repo: s.bac, paperId: id),
+            editor: (id) => pages.BacEditorPage(repo: s.bac, paperId: id),
           ),
           papers(
             s.dev,
             devsenArea,
-            editor: (id) => DevEditorPage(repo: s.dev, paperId: id),
+            editor: (id) => pages.DevEditorPage(repo: s.dev, paperId: id),
           ),
           GoRoute(
             path: '/prof/suivi',
-            pageBuilder: tab((_) => TrackingPage(repo: s.tracking)),
+            pageBuilder: tab((_) => pages.TrackingPage(repo: s.tracking)),
           ),
         ],
       ),
@@ -415,23 +408,37 @@ class _LoadingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: session.error == null || session.loading
-            ? const CircularProgressIndicator()
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Impossible de charger votre profil.'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: session.refresh,
-                    child: const Text('Réessayer'),
-                  ),
-                  TextButton(
-                    onPressed: session.auth.signOut,
-                    child: const Text('Se déconnecter'),
-                  ),
-                ],
-              ),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([session, chargementPages]),
+          builder: (context, _) {
+            final noProfile = session.error != null && !session.loading;
+            if (!noProfile && !chargementPages.failed) {
+              return const CircularProgressIndicator();
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  noProfile
+                      ? 'Impossible de charger votre profil.'
+                      : 'Connexion interrompue. Vérifiez internet.',
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () {
+                    chargementPages.load();
+                    if (noProfile) session.refresh();
+                  },
+                  child: const Text('Réessayer'),
+                ),
+                TextButton(
+                  onPressed: session.auth.signOut,
+                  child: const Text('Se déconnecter'),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
