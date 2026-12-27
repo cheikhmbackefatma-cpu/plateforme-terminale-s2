@@ -40,6 +40,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: >
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+          --dart-define=APP_VERSION=${{ github.run_number }}
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
           --dart-define=FIREBASE_API_KEY=${{ env.FIREBASE_API_KEY }}
@@ -84,14 +85,14 @@ jobs:
       - run: >
           flutter build web --release --no-web-resources-cdn
           --base-href /${{ github.event.repository.name }}/
+          --dart-define=APP_VERSION=${{ github.run_number }}
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
           --dart-define=FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }}
-      # Fichiers gardés sur l'iPhone pour ouvrir le site en mode avion ; nouvelle
-      # version du service worker à chaque fabrication (mise à jour des élèves).
+      # Dossier au nom de la version (le site ouvre toujours la dernière) et
+      # fichiers gardés sur l'iPhone pour l'ouvrir en mode avion.
       - run: |
-          python3 tool/precache.py build/web
-          sed -i "s/plateforme-s2-v1/plateforme-s2-${GITHUB_SHA::7}/" build/web/sw.js
+          python3 tool/preparer_site.py build/web "${GITHUB_SHA::7}"
           touch build/web/.nojekyll
       - uses: actions/upload-artifact@v4
         with: { name: plateforme-s2-web, path: app/build/web }
@@ -134,6 +135,7 @@ jobs:
       - run: flutter pub get
       - run: >
           flutter build windows --release
+          --dart-define=APP_VERSION=${{ github.run_number }}
           --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ env.SUPABASE_PUBLISHABLE_KEY }}
           --dart-define=FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }}

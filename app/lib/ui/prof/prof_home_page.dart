@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../data/prof_dashboard.dart';
 import '../../domain/exercise.dart';
@@ -213,6 +214,15 @@ class _ProfHomePageState extends State<ProfHomePage> {
         ..._tracking(b),
         ..._exercises(d),
         ..._classes(d),
+        if (AppConfig.version.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'Version ${AppConfig.version}',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Maquette.grey, fontSize: 13),
+            ),
+          ),
       ],
     ];
   }

@@ -4,11 +4,15 @@
 // Pas de service worker Flutter (obsolète) : le nôtre, sw.js, est enregistré
 // une fois l'application affichée (voir plus bas), pour ne pas ralentir la
 // première ouverture sur une connexion lente.
+// Dossiers de la version publiée, remplis par tool/preparer_site.py.
+const siteConfig = {};
+
 _flutter.loader.load({
+  config: siteConfig,
   onEntrypointLoaded: async (engineInitializer) => {
     const status = document.getElementById('chargement-texte');
     if (status) status.textContent = 'Démarrage…';
-    const appRunner = await engineInitializer.initializeEngine();
+    const appRunner = await engineInitializer.initializeEngine(siteConfig);
     await appRunner.runApp();
     const splash = document.getElementById('chargement');
     if (splash) splash.remove();

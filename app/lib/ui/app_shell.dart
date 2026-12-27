@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/config.dart';
 import '../data/local/local_store.dart';
 import '../domain/bac_paper.dart' show bacsenArea;
 import '../domain/dev_paper.dart' show devsenArea;
@@ -256,6 +257,11 @@ class _SideMenu extends StatelessWidget {
                         ),
                       ),
                       Text(menu.role, style: discreet),
+                      if (AppConfig.version.isNotEmpty)
+                        const Text(
+                          'Version ${AppConfig.version}',
+                          style: discreet,
+                        ),
                     ],
                   ),
                 ),

@@ -83,6 +83,13 @@
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
       document.getElementById('chargement-texte').textContent = 'Chargement…';
     }
+    // Un fichier de l'application n'est pas arrivé (connexion coupée).
+    window.addEventListener('error', (e) => {
+      const texte = document.getElementById('chargement-texte');
+      if (texte && e.target instanceof HTMLScriptElement) {
+        texte.textContent = 'Connexion interrompue. Vérifiez internet, puis rechargez la page.';
+      }
+    }, true);
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

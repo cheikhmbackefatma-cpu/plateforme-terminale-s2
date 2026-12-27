@@ -70,6 +70,9 @@ installé sur l'écran d'accueil. Le même site sert d'espace au prof.
 
 - Adresse : `https://cheikhmbackefatma-cpu.github.io/plateforme-terminale-s2/`
   (GitHub Pages, mis à jour automatiquement à chaque envoi sur `main`).
+- Dès qu'il y a internet, le site ouvre la dernière version : ses fichiers sont rangés dans un
+  dossier au nom de la version (`app/tool/preparer_site.py`). Le numéro de version est affiché
+  en bas du menu du prof (en bas de l'accueil sur téléphone).
 - L'élève l'ouvre dans **Safari**, touche **Partager → Sur l'écran d'accueil → Ajouter**,
   puis ouvre l'icône « BacEnPoche ». Une épreuve ne peut commencer que depuis cette icône.
 - Protections gardées : **mode avion exigé** (le site s'ouvre sans internet grâce à
