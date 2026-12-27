@@ -6,6 +6,10 @@ class AppConfig {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+  /// Numéro de fabrication, affiché au prof pour savoir s'il a la dernière
+  /// version. Vide hors de GitHub Actions.
+  static const version = String.fromEnvironment('APP_VERSION');
+
   /// Domaine des adresses techniques des comptes créés avec un numéro de téléphone.
   /// Doit être identique à PHONE_EMAIL_DOMAIN de la fonction admin-users.
   static const phoneEmailDomain = String.fromEnvironment(
