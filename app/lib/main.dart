@@ -20,6 +20,7 @@ import 'data/tracking_repository.dart';
 import 'platform/push.dart';
 import 'router.dart';
 import 'services.dart';
+import 'ui/chargement_pages.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/marque.dart';
 
@@ -40,11 +41,18 @@ Future<void> main() async {
   final store = await LocalStore.open();
   final exercises = ExerciseRepository(client);
   final evaluations = EvaluationRepository(client, store, exercises);
-  final session = AppSession(AuthRepository(client));
+  final session = AppSession(AuthRepository(client), store: store);
   final sync = SyncService(evaluations);
   final classes = ClassRepository(client);
   final push = PushService(session, classes, store);
-  await session.refresh();
+  // Déjà connecté : les pages et le profil gardé suffisent pour ouvrir, le
+  // serveur répond ensuite. L'adresse demandée (page rechargée) est conservée.
+  // Sinon, la page de connexion s'affiche sans attendre les autres pages.
+  final loadingPages = session.signedIn ? chargementPages.load() : null;
+  await session.restore();
+  final refreshing = session.refresh();
+  if (session.profile == null) await refreshing;
+  await loadingPages;
   sync.start();
   PresenceService(session, sync).start();
   unawaited(push.start());
@@ -63,6 +71,7 @@ Future<void> main() async {
       ),
     ),
   );
+  unawaited(chargerPolicesFormules());
 }
 
 class PlateformeApp extends StatefulWidget {

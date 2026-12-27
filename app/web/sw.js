@@ -7,17 +7,32 @@
 // Le nom du cache change à chaque fabrication : la copie complète pour le mode
 // avion se refait alors en arrière-plan. En attendant, l'ancienne copie sert.
 const CACHE = 'plateforme-s2-v1';
+// Dossier du moteur d'affichage (canvaskit), nommé d'après son contenu.
+const ENGINE = 'moteur-v1';
+
+// Chrome, Edge et Android utilisent une variante plus légère du moteur (choisie
+// par flutter.js, sur les mêmes critères) : on garde celle-là, pas les deux.
+const chromium = 'v8BreakIterator' in Intl && 'Segmenter' in Intl;
+const engineFile = (f) => chromium && f.startsWith(`${ENGINE}/`)
+  ? f.replace(`${ENGINE}/`, `${ENGINE}/chromium/`) : f;
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     const res = await fetch('precache.json', { cache: 'no-store' });
-    const files = await res.json();
+    const files = ['./', ...(await res.json()).map(engineFile)];
     // « no-cache » : le navigateur vérifie chaque fichier auprès du serveur ;
     // un fichier déjà reçu et inchangé ne se retélécharge pas. Si un seul manque
     // (connexion coupée), l'installation échoue, l'ancienne copie complète reste
     // en service et le navigateur réessaie à la prochaine ouverture.
-    await cache.addAll(['./', ...files].map((f) => new Request(f, { cache: 'no-cache' })));
+    // Le moteur, lourd et rarement changé, est repris de la copie précédente.
+    const missing = [];
+    for (const f of files) {
+      const kept = f.startsWith(`${ENGINE}/`) && await caches.match(f);
+      if (kept) await cache.put(f, kept);
+      else missing.push(f);
+    }
+    await cache.addAll(missing.map((f) => new Request(f, { cache: 'no-cache' })));
     await self.skipWaiting();
   })());
 });

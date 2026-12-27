@@ -27,6 +27,8 @@ class AuthRepository {
     await _client.rpc('password_changed');
   }
 
+  String? get userId => _client.auth.currentUser?.id;
+
   Future<Profile?> loadProfile() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;

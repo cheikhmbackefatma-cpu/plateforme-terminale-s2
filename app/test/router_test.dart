@@ -7,12 +7,14 @@ String? r(
   bool loading = false,
   bool recovering = false,
   bool? isProf,
+  bool pagesReady = true,
 }) => redirectFor(
   location: loc,
   signedIn: signedIn,
   loading: loading,
   recovering: recovering,
   isProf: isProf,
+  pagesReady: pagesReady,
 );
 
 void main() {
@@ -30,6 +32,13 @@ void main() {
   test('le prof va sur son espace', () {
     expect(r('/connexion', isProf: true), '/prof');
     expect(r('/prof/classe/abc', isProf: true), isNull);
+  });
+
+  test('pages pas encore chargées : on attend, sauf pour la connexion', () {
+    expect(r('/connexion', signedIn: false, pagesReady: false), isNull);
+    expect(r('/prof', isProf: true, pagesReady: false), '/chargement');
+    expect(r('/chargement', isProf: true, pagesReady: false), isNull);
+    expect(r('/chargement', isProf: true), '/prof');
   });
 
   test('profil en chargement et récupération de mot de passe', () {

@@ -29,6 +29,15 @@ class Profile {
     email: json['email'] as String?,
     mustChangePassword: json['must_change_password'] as bool? ?? false,
   );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'role': role.name,
+    'full_name': fullName,
+    'phone': phone,
+    'email': email,
+    'must_change_password': mustChangePassword,
+  };
 }
 
 class SchoolClass {

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/evaluation_repository.dart';
 import '../../../domain/attempt.dart';
-import '../../../domain/paper.dart';
+import '../../../domain/paper_pages.dart';
 import '../../../domain/pdf_pages.dart';
 import '../../desktop.dart';
 import '../../desktop_widgets.dart' show compte;

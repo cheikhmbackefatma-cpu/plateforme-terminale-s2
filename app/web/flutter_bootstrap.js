@@ -13,7 +13,13 @@ _flutter.loader.load({
     const status = document.getElementById('chargement-texte');
     if (status) status.textContent = 'Démarrage…';
     const appRunner = await engineInitializer.initializeEngine(siteConfig);
+    // L'écran de chargement reste jusqu'à la première image de l'application :
+    // sans cela, la page est blanche pendant que l'application se prépare.
+    const affichee = new Promise((ok) => {
+      window.addEventListener('flutter-first-frame', ok, { once: true });
+    });
     await appRunner.runApp();
+    await affichee;
     const splash = document.getElementById('chargement');
     if (splash) splash.remove();
     // Copie du site pour le mode avion : téléchargée après l'affichage,
