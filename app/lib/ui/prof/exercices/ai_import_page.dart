@@ -1,7 +1,11 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:printing/printing.dart';
 
+import '../../../core/erreurs.dart';
 import '../../../data/exercise_repository.dart';
 import '../../../domain/ai_import.dart';
 import '../../../domain/exercise.dart';
@@ -10,12 +14,29 @@ import '../../desktop_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/maquette.dart';
 
-/// Création d'un QCM avec une IA externe gratuite, sans clé d'API :
-/// le prof copie la consigne dans l'IA, puis colle sa réponse ici.
+/// Choisit un PDF ou une photo (remplaçable dans les tests).
+typedef AiFilePicker = Future<({String name, Uint8List bytes})?> Function();
+
+Future<({String name, Uint8List bytes})?> pickAiFile() async {
+  final picked = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic'],
+  );
+  final file = picked.firstOrNull;
+  if (file == null) return null;
+  return (name: file.name, bytes: await file.readAsBytes());
+}
+
+/// Création d'un QCM avec une IA gratuite.
+///
+/// L'app envoie l'énoncé (texte, PDF ou photo) à l'IA du serveur et reçoit le
+/// QCM. Si cette IA n'est pas installée, le prof copie la consigne dans une IA
+/// externe, y joint son fichier, puis colle la réponse ici.
 class AiImportPage extends StatefulWidget {
-  const AiImportPage({super.key, required this.repo});
+  const AiImportPage({super.key, required this.repo, this.pick = pickAiFile});
 
   final ExerciseRepository repo;
+  final AiFilePicker pick;
 
   @override
   State<AiImportPage> createState() => _AiImportPageState();
@@ -28,6 +49,14 @@ class _AiImportPageState extends State<AiImportPage> {
   int? _chapterId;
   final _count = TextEditingController(text: '5');
   String? _error;
+
+  /// PDF ou photos de l'énoncé, joints à la demande faite à l'IA.
+  final _files = <AiFile>[];
+  bool _generating = false;
+  String? _aiError;
+
+  /// L'IA du serveur n'est pas installée : seul le copier-coller marche.
+  bool _aiMissing = false;
 
   /// Questions déjà lues quand l'IA s'est arrêtée avant la fin : la prochaine
   /// réponse collée s'y ajoute.
@@ -54,9 +83,11 @@ class _AiImportPageState extends State<AiImportPage> {
   }
 
   String get _prompt => buildAiPrompt(
-    exercise: _source.text.trim().isEmpty
-        ? '(voir le fichier joint : photo ou PDF)'
-        : _source.text.trim(),
+    exercise: [
+      _source.text.trim(),
+      if (_source.text.trim().isEmpty || _files.isNotEmpty)
+        '(voir le fichier joint : photo ou PDF)',
+    ].where((t) => t.isNotEmpty).join('\n'),
     chapter: _chapters
         .where((c) => c.id == _chapterId && !c.isNone)
         .firstOrNull
@@ -64,7 +95,74 @@ class _AiImportPageState extends State<AiImportPage> {
     questionCount: _wanted,
   );
 
-  Future<void> _analyse() async {
+  Future<void> _addFile() async {
+    try {
+      final file = await widget.pick();
+      if (file == null || !mounted) return;
+      final problem = checkAiFile(_files, file.name, file.bytes.length);
+      if (problem != null) {
+        showInfo(context, problem);
+        return;
+      }
+      setState(() {
+        _aiError = null;
+        _files.add(
+          AiFile(
+            name: file.name,
+            mimeType: aiMimeType(file.name)!,
+            bytes: file.bytes,
+          ),
+        );
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  /// Demande le QCM à l'IA du serveur, puis l'ouvre comme une réponse collée.
+  Future<void> _generate() async {
+    if (_source.text.trim().isEmpty && _files.isEmpty) {
+      setState(() => _aiError = 'Insérez un PDF ou tapez l\'énoncé d\'abord.');
+      return;
+    }
+    setState(() {
+      _generating = true;
+      _aiError = null;
+    });
+    try {
+      final started = _started;
+      final prompt = started == null
+          ? _prompt
+          : buildAiNextRequest(
+              _prompt,
+              done: [for (final q in started.exercise.questions) q.prompt],
+              from: started.received + 1,
+              total: _wanted,
+            );
+      final text = await widget.repo.generateWithAi(prompt, _files);
+      if (!mounted) return;
+      _response.text = text;
+      setState(() => _generating = false);
+      await _analyse(fromServer: true);
+    } on AiNotConfiguredException {
+      if (mounted) setState(() => _aiMissing = true);
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _aiError = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _aiError = messageErreur(e));
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  /// Téléphone : la fenêtre de partage envoie le PDF directement à
+  /// l'application de l'IA ; la consigne est déjà copiée, prête à coller.
+  Future<void> _sharePdf(AiFile pdf) async {
+    _copy();
+    await Printing.sharePdf(bytes: pdf.bytes, filename: pdf.name);
+  }
+
+  Future<void> _analyse({bool fromServer = false}) async {
     final started = _started;
     final AiImportResult r;
     try {
@@ -103,7 +201,11 @@ class _AiImportPageState extends State<AiImportPage> {
           );
           _response.clear();
         });
-        _copyFollowUp();
+        if (fromServer) {
+          await _generate();
+        } else {
+          _copyFollowUp();
+        }
         return;
       }
     }
@@ -209,6 +311,137 @@ class _AiImportPageState extends State<AiImportPage> {
       ),
   ];
 
+  static const _sourceHint =
+      'Collez ou tapez l\'énoncé, ou insérez un PDF ci-dessous.';
+
+  /// Bouton du PDF et fichiers déjà insérés.
+  Widget _fileChoice() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final f in _files)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+          decoration: const BoxDecoration(
+            color: Maquette.blueTint,
+            borderRadius: desktopRadius,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                f.isPdf ? Icons.picture_as_pdf : Icons.image,
+                color: Maquette.blue,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  f.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Retirer le fichier',
+                icon: const Icon(Icons.close),
+                onPressed: _generating
+                    ? null
+                    : () => setState(() => _files.remove(f)),
+              ),
+            ],
+          ),
+        ),
+      ToolbarButton(
+        icon: Icons.upload_file,
+        label: _files.isEmpty
+            ? 'Insérer un PDF ou une photo'
+            : 'Ajouter un autre fichier',
+        onPressed: _generating ? null : _addFile,
+      ),
+    ],
+  );
+
+  bool get _isPhone =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// Étape 2 : QCM demandé à l'IA du serveur, ou consigne à copier.
+  List<Widget> _askAi(TextStyle? help) {
+    final pdf = _files.where((f) => f.isPdf).firstOrNull;
+    return [
+      if (_aiMissing)
+        const NoticeBox(
+          accent: Maquette.orange,
+          margin: EdgeInsets.only(bottom: 14),
+          child: Text(
+            'L\'IA automatique n\'est pas encore installée sur le serveur. En '
+            'attendant, passez par ChatGPT ou Gemini, comme ci-dessous.',
+          ),
+        )
+      else ...[
+        FilledButton.icon(
+          icon: _generating
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.auto_awesome),
+          label: Text(_generating ? 'L\'IA prépare le QCM…' : 'Générer le QCM'),
+          onPressed: _generating || _chapters.isEmpty ? null : _generate,
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'Ou avec votre propre IA',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 4),
+      ],
+      Text(
+        _files.isEmpty
+            ? 'Copiez la consigne dans ChatGPT, Gemini, Claude ou une autre.'
+            : 'Copiez la consigne dans ChatGPT, Gemini, Claude ou une autre, '
+                  'et joignez-y le même fichier.',
+        style: help,
+      ),
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          ToolbarButton(
+            icon: Icons.copy,
+            label: 'Copier la consigne',
+            onPressed: _copy,
+          ),
+          if (pdf != null && _isPhone)
+            ToolbarButton(
+              icon: Icons.share,
+              label: 'Envoyer le PDF à mon IA',
+              onPressed: () => _sharePdf(pdf),
+            ),
+        ],
+      ),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        shape: const Border(),
+        title: const Text('Voir la consigne'),
+        children: [SelectableText(_prompt)],
+      ),
+    ];
+  }
+
+  List<Widget> _aiErrorNotice() => [
+    if (_aiError != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(
+          _aiError!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ),
+  ];
+
   Widget _step(int n, String title, List<Widget> children) => DesktopPanel(
     children: [
       Row(
@@ -252,13 +485,12 @@ class _AiImportPageState extends State<AiImportPage> {
                           minLines: 6,
                           maxLines: 12,
                           decoration: const InputDecoration(
-                            hintText:
-                                'Collez ou tapez l\'énoncé. Avec une photo ou '
-                                'un PDF, laissez vide et joignez le fichier '
-                                'dans l\'IA.',
+                            hintText: _sourceHint,
                           ),
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      _fileChoice(),
                       gap,
                       Row(
                         children: [
@@ -297,35 +529,16 @@ class _AiImportPageState extends State<AiImportPage> {
                       ),
                     ]),
                     const SizedBox(height: 18),
-                    _step(2, 'Copiez la consigne dans une IA gratuite', [
-                      const Text(
-                        'ChatGPT, Gemini, Claude ou une autre. Ajoutez la '
-                        'photo ou le PDF de l\'énoncé si besoin.',
-                        style: help,
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          ToolbarButton(
-                            icon: Icons.copy,
-                            label: 'Copier la consigne',
-                            onPressed: _copy,
-                          ),
-                        ],
-                      ),
-                      ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        shape: const Border(),
-                        title: const Text('Voir la consigne'),
-                        children: [SelectableText(_prompt)],
-                      ),
+                    _step(2, 'Obtenez le QCM de l\'IA', [
+                      ..._askAi(help),
+                      ..._aiErrorNotice(),
                     ]),
                   ],
                 ),
               ),
               const SizedBox(width: 18),
               Expanded(
-                child: _step(3, 'Collez la réponse de l\'IA', [
+                child: _step(3, 'Réponse de l\'IA', [
                   ..._startedNotice(),
                   TextField(
                     controller: _response,
@@ -384,13 +597,11 @@ class _AiImportPageState extends State<AiImportPage> {
                 controller: _source,
                 minLines: 5,
                 maxLines: 12,
-                decoration: const InputDecoration(
-                  hintText:
-                      'Collez ou tapez l\'énoncé (formules en LaTeX possibles). '
-                      'Avec une photo ou un PDF, laissez vide et joignez le fichier dans l\'IA.',
-                ),
+                decoration: const InputDecoration(hintText: _sourceHint),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              _fileChoice(),
+              const SizedBox(height: 16),
               Wrap(
                 spacing: 16,
                 runSpacing: 12,
@@ -416,25 +627,12 @@ class _AiImportPageState extends State<AiImportPage> {
                 ],
               ),
               const SizedBox(height: 24),
-              Text('2. Copiez la consigne dans une IA gratuite', style: title),
-              const SizedBox(height: 4),
-              const Text(
-                'ChatGPT, Gemini, Claude ou une autre. Ajoutez la photo ou le PDF '
-                'de l\'énoncé si besoin.',
-              ),
-              const SizedBox(height: 8),
-              FilledButton.tonalIcon(
-                icon: const Icon(Icons.copy),
-                label: const Text('Copier la consigne'),
-                onPressed: _copy,
-              ),
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: const Text('Voir la consigne'),
-                children: [SelectableText(_prompt)],
-              ),
+              Text('2. Obtenez le QCM de l\'IA', style: title),
+              const SizedBox(height: 10),
+              ..._askAi(null),
+              ..._aiErrorNotice(),
               const SizedBox(height: 16),
-              Text('3. Collez la réponse de l\'IA', style: title),
+              Text('3. Réponse de l\'IA', style: title),
               const SizedBox(height: 8),
               ..._startedNotice(),
               TextField(
