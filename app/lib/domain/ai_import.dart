@@ -9,24 +9,34 @@ import 'exercise.dart';
 /// 2. Le prof colle la réponse ; [parseAiResponse] la transforme en exercice brouillon.
 /// 3. Le prof relit et vérifie chaque bonne réponse avant de publier.
 
+///
+/// Le nombre de questions est libre ; `null` laisse l'IA en décider.
 String buildAiPrompt({
   required String exercise,
   String? chapter,
-  int questionCount = 5,
+  int? questionCount = 5,
 }) {
+  final count = switch (questionCount) {
+    null => 'autant de questions que l\'exercice le permet, corrigées',
+    1 => '1 question corrigée',
+    final n => '$n questions corrigées',
+  };
+  final countRule = questionCount == null || questionCount == 1
+      ? ''
+      : '\n- Donne bien les $questionCount questions, toutes différentes.';
   final chapterLine = chapter == null
       ? 'Indique le chapitre le plus proche du programme de Terminale S2 du Sénégal.'
       : 'Chapitre : $chapter.';
   return '''
 Tu es professeur de mathématiques en Terminale S2 (baccalauréat sénégalais).
-Transforme l'exercice ci-dessous (ou celui de la photo jointe) en $questionCount questions corrigées automatiquement.
+Transforme l'exercice ci-dessous (ou celui de la photo jointe) en $count automatiquement.
 $chapterLine
 
 Règles :
 - Varie les types : "qcm" (4 propositions, distracteurs plausibles issus d'erreurs fréquentes), "vrai_faux", "numerique" (valeur exacte ou décimale avec tolérance), "courte" (expression courte).
 - Écris les formules en LaTeX entre \$...\$. Dans le JSON, double chaque barre oblique inverse : \\\\frac, \\\\ln, \\\\infty.
 - Donne pour chaque question un corrigé détaillé et un barème en points.
-- Vérifie chaque bonne réponse par un calcul.
+- Vérifie chaque bonne réponse par un calcul.$countRule
 - Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, au format suivant :
 
 {
@@ -49,23 +59,50 @@ $exercise
 ''';
 }
 
+/// Demande à coller dans la même conversation quand l'IA s'est arrêtée avant
+/// la fin : elle donne les questions à partir de la [from]-ième.
+String buildAiFollowUp({required int from, int? total}) {
+  final which = total == null
+      ? 'les questions suivantes, à partir de la question $from'
+      : from >= total
+      ? 'la question $total'
+      : 'les questions $from à $total';
+  return 'Ta réponse s\'est arrêtée trop tôt. Donne maintenant $which, sans '
+      'répéter les précédentes. Réponds UNIQUEMENT avec un objet JSON valide, '
+      'au même format : {"questions": [...]}.';
+}
+
 class AiImportResult {
-  AiImportResult(this.exercise, this.warnings, this.suggestedChapter);
+  AiImportResult(
+    this.exercise,
+    this.warnings,
+    this.suggestedChapter, {
+    required this.received,
+    required this.truncated,
+  });
 
   final Exercise exercise;
   final List<String> warnings;
 
   /// Chapitre proposé par l'IA, rapproché de la liste officielle (null si inconnu).
   final Chapter? suggestedChapter;
+
+  /// Nombre de questions données par l'IA, y compris celles ignorées.
+  final int received;
+
+  /// La réponse s'arrête en route : seules les questions complètes sont lues.
+  final bool truncated;
 }
 
-/// Lit la réponse collée. Lève une [FormatException] au message compréhensible.
+/// Lit la réponse collée. [firstNumber] est le numéro de sa première question
+/// (plus de 1 quand on colle une suite). Lève une [FormatException] au message compréhensible.
 AiImportResult parseAiResponse(
   String raw, {
   required List<Chapter> chapters,
   required int defaultChapterId,
+  int firstNumber = 1,
 }) {
-  final data = _decodeLenient(raw);
+  final (data, truncated) = _decodeLenient(raw);
   final warnings = <String>[];
 
   final chapter = _matchChapter(data['chapitre']?.toString(), chapters);
@@ -83,13 +120,13 @@ AiImportResult parseAiResponse(
   final questions = <Question>[];
   for (final (i, rq) in rawQuestions.indexed) {
     if (rq is! Map) {
-      warnings.add('Question ${i + 1} ignorée : format inattendu.');
+      warnings.add('Question ${firstNumber + i} ignorée : format inattendu.');
       continue;
     }
     try {
       questions.add(_parseQuestion(rq.cast<String, dynamic>()));
     } on FormatException catch (e) {
-      warnings.add('Question ${i + 1} ignorée : ${e.message}');
+      warnings.add('Question ${firstNumber + i} ignorée : ${e.message}');
     }
   }
   if (questions.isEmpty) {
@@ -108,6 +145,8 @@ AiImportResult parseAiResponse(
     ),
     warnings,
     chapter,
+    received: rawQuestions.length,
+    truncated: truncated,
   );
 }
 
@@ -190,7 +229,8 @@ Question _parseQuestion(Map<String, dynamic> q) {
 
 /// Décode le JSON en tolérant les défauts fréquents des IA : bloc ```json,
 /// texte autour de l'objet, barres obliques inverses LaTeX non doublées.
-Map<String, dynamic> _decodeLenient(String raw) {
+/// Le second résultat est vrai si la réponse était coupée avant la fin.
+(Map<String, dynamic>, bool) _decodeLenient(String raw) {
   var text = raw.trim();
   final start = text.indexOf('{');
   final end = text.lastIndexOf('}');
@@ -199,17 +239,57 @@ Map<String, dynamic> _decodeLenient(String raw) {
       'Aucun objet JSON trouvé. Collez toute la réponse de l\'IA.',
     );
   }
-  text = text.substring(start, end + 1);
-  try {
-    final decoded = jsonDecode(repairLatexEscapes(text));
-    if (decoded is Map<String, dynamic>) return decoded;
-  } on FormatException {
-    // message ci-dessous
-  }
+  final whole = _tryDecode(repairLatexEscapes(text.substring(start, end + 1)));
+  if (whole != null) return (whole, false);
+  final closed = _closeTruncated(repairLatexEscapes(text.substring(start)));
+  final partial = closed == null ? null : _tryDecode(closed);
+  if (partial != null) return (partial, true);
   throw const FormatException(
     'La réponse n\'est pas un JSON valide. Demandez à l\'IA de répondre '
     'uniquement avec le JSON, puis recollez-le.',
   );
+}
+
+Map<String, dynamic>? _tryDecode(String text) {
+  try {
+    final decoded = jsonDecode(text);
+    return decoded is Map<String, dynamic> ? decoded : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Une longue réponse peut s'arrêter en plein milieu : garde tout jusqu'à la
+/// dernière question complète et referme le JSON. Rend null si le texte n'est
+/// pas coupé ou si aucune question n'est complète.
+String? _closeTruncated(String text) {
+  final open = <String>[];
+  var inString = false;
+  int? cut;
+  for (var i = 0; i < text.length; i++) {
+    final c = text[i];
+    if (inString) {
+      if (c == r'\') {
+        i++;
+      } else if (c == '"') {
+        inString = false;
+      }
+      continue;
+    }
+    switch (c) {
+      case '"':
+        inString = true;
+      case '{' || '[':
+        open.add(c);
+      case '}' || ']':
+        if (open.isEmpty) return null;
+        open.removeLast();
+        if (open.isEmpty) return null; // objet refermé : pas une coupure
+        // Fin d'un objet de la liste « questions ».
+        if (c == '}' && open.length == 2 && open.last == '[') cut = i + 1;
+    }
+  }
+  return cut == null ? null : '${text.substring(0, cut)}]}';
 }
 
 /// Commandes LaTeX qui commencent comme un échappement JSON (\b, \f, \n, \r, \t).

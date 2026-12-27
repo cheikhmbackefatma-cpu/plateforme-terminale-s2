@@ -26,8 +26,12 @@ class _AiImportPageState extends State<AiImportPage> {
   final _response = TextEditingController();
   List<Chapter> _chapters = [];
   int? _chapterId;
-  int _count = 5;
+  final _count = TextEditingController(text: '5');
   String? _error;
+
+  /// Questions déjà lues quand l'IA s'est arrêtée avant la fin : la prochaine
+  /// réponse collée s'y ajoute.
+  ({Exercise exercise, List<String> warnings, int received})? _started;
 
   @override
   void initState() {
@@ -39,7 +43,14 @@ class _AiImportPageState extends State<AiImportPage> {
   void dispose() {
     _source.dispose();
     _response.dispose();
+    _count.dispose();
     super.dispose();
+  }
+
+  /// Nombre de questions voulu ; null si la case est vide (l'IA décide).
+  int? get _wanted {
+    final n = int.tryParse(_count.text);
+    return n == null || n < 1 ? null : n;
   }
 
   String get _prompt => buildAiPrompt(
@@ -50,32 +61,153 @@ class _AiImportPageState extends State<AiImportPage> {
         .where((c) => c.id == _chapterId && !c.isNone)
         .firstOrNull
         ?.title,
-    questionCount: _count,
+    questionCount: _wanted,
   );
 
-  void _analyse() {
+  Future<void> _analyse() async {
+    final started = _started;
+    final AiImportResult r;
     try {
-      final r = parseAiResponse(
+      r = parseAiResponse(
         _response.text,
         chapters: _chapters,
         defaultChapterId:
             _chapterId ?? Chapter.defaultId(_chapters) ?? _chapters.first.id,
-      );
-      if (_chapterId != null) r.exercise.chapterId = _chapterId!;
-      setState(() => _error = null);
-      context.pushReplacement(
-        '/prof/exercices/nouveau',
-        extra: (exercise: r.exercise, warnings: r.warnings),
+        firstNumber: (started?.received ?? 0) + 1,
       );
     } on FormatException catch (e) {
       setState(() => _error = e.message);
+      return;
     }
+    setState(() => _error = null);
+
+    final exercise = started?.exercise ?? r.exercise;
+    final questions = [
+      ...?started?.exercise.questions,
+      ...r.exercise.questions,
+    ];
+    final warnings = [...?started?.warnings, ...r.warnings];
+    final received = (started?.received ?? 0) + r.received;
+    final wanted = _wanted;
+
+    if (r.truncated || (wanted != null && received < wanted)) {
+      final more = await _askForMore(received, wanted);
+      if (more == null || !mounted) return;
+      if (more) {
+        exercise.questions = questions;
+        setState(() {
+          _started = (
+            exercise: exercise,
+            warnings: warnings,
+            received: received,
+          );
+          _response.clear();
+        });
+        _copyFollowUp();
+        return;
+      }
+    }
+    exercise.questions = questions;
+    if (_chapterId != null) exercise.chapterId = _chapterId!;
+    context.pushReplacement(
+      '/prof/exercices/nouveau',
+      extra: (exercise: exercise, warnings: warnings),
+    );
+  }
+
+  /// Vrai : demander la suite à l'IA ; faux : garder les questions reçues.
+  Future<bool?> _askForMore(int received, int? wanted) => showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Il manque des questions'),
+      content: Text(
+        'L\'IA s\'est arrêtée avant la fin : '
+        '${compte(received, 'question')} '
+        '${received > 1 ? 'reçues' : 'reçue'}'
+        '${wanted == null || received >= wanted ? '' : ' sur $wanted'}.\n\n'
+        'Vous pouvez lui demander la suite : elle s\'ajoutera aux questions '
+        'déjà reçues.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Continuer sans la suite'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Demander la suite'),
+        ),
+      ],
+    ),
+  );
+
+  void _copyFollowUp() {
+    final from = _started!.received + 1;
+    final wanted = _wanted;
+    Clipboard.setData(
+      ClipboardData(
+        text: buildAiFollowUp(
+          from: from,
+          total: wanted == null || wanted < from ? null : wanted,
+        ),
+      ),
+    );
+    showInfo(context, 'Demande copiée : collez-la dans la même conversation');
   }
 
   void _copy() {
     Clipboard.setData(ClipboardData(text: _prompt));
     showInfo(context, 'Consigne copiée : collez-la dans l\'IA');
   }
+
+  /// Nombre de questions au choix du prof, sans maximum imposé.
+  Widget _countField({String? label}) => TextField(
+    key: const Key('nombre-questions'),
+    controller: _count,
+    onChanged: (_) => setState(() {}),
+    keyboardType: TextInputType.number,
+    inputFormatters: [
+      FilteringTextInputFormatter.digitsOnly,
+      LengthLimitingTextInputFormatter(3),
+    ],
+    decoration: InputDecoration(
+      labelText: label,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      hintText: 'Au choix de l\'IA',
+    ),
+  );
+
+  /// Rappel affiché tant qu'on attend la suite de la réponse de l'IA.
+  List<Widget> _startedNotice() => [
+    if (_started case final started?)
+      NoticeBox(
+        accent: Maquette.orange,
+        margin: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${compte(started.received, 'question')} déjà '
+              '${started.received > 1 ? 'reçues' : 'reçue'}. Collez la '
+              'demande dans la même conversation avec l\'IA, puis collez sa '
+              'nouvelle réponse ici.',
+            ),
+            Wrap(
+              children: [
+                TextButton(
+                  onPressed: _copyFollowUp,
+                  child: const Text('Recopier la demande'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _started = null),
+                  child: const Text('Tout recommencer'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+  ];
 
   Widget _step(int n, String title, List<Widget> children) => DesktopPanel(
     children: [
@@ -158,19 +290,7 @@ class _AiImportPageState extends State<AiImportPage> {
                             width: 180,
                             child: Labeled(
                               'Nombre de questions',
-                              child: DropdownButtonFormField<int>(
-                                initialValue: _count,
-                                isExpanded: true,
-                                items: [
-                                  for (final n in [3, 4, 5, 6, 8, 10])
-                                    DropdownMenuItem(
-                                      value: n,
-                                      child: Text('$n'),
-                                    ),
-                                ],
-                                onChanged: (v) =>
-                                    setState(() => _count = v ?? 5),
-                              ),
+                              child: _countField(),
                             ),
                           ),
                         ],
@@ -206,6 +326,7 @@ class _AiImportPageState extends State<AiImportPage> {
               const SizedBox(width: 18),
               Expanded(
                 child: _step(3, 'Collez la réponse de l\'IA', [
+                  ..._startedNotice(),
                   TextField(
                     controller: _response,
                     minLines: 14,
@@ -288,19 +409,9 @@ class _AiImportPageState extends State<AiImportPage> {
                     ],
                     onSelected: (v) => setState(() => _chapterId = v),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('Questions : '),
-                      DropdownButton<int>(
-                        value: _count,
-                        items: [
-                          for (final n in [3, 4, 5, 6, 8, 10])
-                            DropdownMenuItem(value: n, child: Text('$n')),
-                        ],
-                        onChanged: (v) => setState(() => _count = v ?? 5),
-                      ),
-                    ],
+                  SizedBox(
+                    width: 190,
+                    child: _countField(label: 'Nombre de questions'),
                   ),
                 ],
               ),
@@ -325,6 +436,7 @@ class _AiImportPageState extends State<AiImportPage> {
               const SizedBox(height: 16),
               Text('3. Collez la réponse de l\'IA', style: title),
               const SizedBox(height: 8),
+              ..._startedNotice(),
               TextField(
                 controller: _response,
                 minLines: 6,

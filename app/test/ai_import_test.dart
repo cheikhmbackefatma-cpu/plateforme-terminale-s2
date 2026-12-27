@@ -118,4 +118,52 @@ Bonne révision !''');
     e.questions.single.verified = true;
     expect(e.publishProblems(), isEmpty);
   });
+
+  String longue(int n, {int de = 1}) =>
+      '{"titre":"Long","questions":[${[for (var i = de; i < de + n; i++) '{"type":"qcm","enonce":"Q$i : \$\\\\frac{1}{$i}\$","choix":["a","b"],"bonnes_reponses":[0],"corrige":"ok"}'].join(',')}]}';
+
+  test('nombre de questions libre dans la consigne', () {
+    expect(
+      buildAiPrompt(exercise: 'x', questionCount: 45),
+      allOf(contains('en 45 questions'), contains('les 45 questions')),
+    );
+    expect(
+      buildAiPrompt(exercise: 'x', questionCount: null),
+      allOf(contains('autant de questions'), isNot(contains('null'))),
+    );
+    expect(buildAiFollowUp(from: 28, total: 45), contains('28 à 45'));
+    expect(buildAiFollowUp(from: 45, total: 45), contains('la question 45'));
+    expect(buildAiFollowUp(from: 28), contains('à partir de la question 28'));
+  });
+
+  test('60 questions lues sans limite', () {
+    final r = parse(longue(60));
+    expect(r.exercise.questions.length, 60);
+    expect(r.received, 60);
+    expect(r.truncated, isFalse);
+  });
+
+  test(
+    'réponse coupée : à chaque endroit, les questions complètes restent',
+    () {
+      final s = longue(4);
+      final fins = [for (final m in RegExp(r'"ok"\}').allMatches(s)) m.end];
+      for (var i = fins.first; i < s.length - 1; i++) {
+        final r = parse(s.substring(0, i));
+        expect(r.truncated, isTrue, reason: 'coupée à $i');
+        expect(r.received, fins.where((f) => f <= i).length, reason: 'à $i');
+      }
+      expect(
+        () => parse(s.substring(0, fins.first - 1)),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test('JSON abîmé mais refermé : toujours refusé', () {
+    expect(
+      () => parse('{"questions":[{"type":"vrai_faux" "enonce":"a"}]}'),
+      throwsFormatException,
+    );
+  });
 }
